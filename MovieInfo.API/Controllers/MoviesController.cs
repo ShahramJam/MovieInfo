@@ -19,9 +19,7 @@ namespace MovieInfo.API.Controllers;
 [Route("api/movies")]
 [ApiController]
 public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
-{
-    private readonly IUnitOfWork _unitOfWork = unitOfWork;
-
+{ 
     [HttpGet]
     public async Task<Ok<IReadOnlyList<MovieResponse>>> GetMovies(
         [FromQuery] string? genre,
@@ -30,7 +28,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         [FromQuery] bool withActors = false,
         CancellationToken ct = default)
     {
-        var movies = await _unitOfWork.Movies.GetMoviesAsync(genre, year, actor, withActors, ct);
+        var movies = await unitOfWork.Movies.GetMoviesAsync(genre, year, actor, withActors, ct);
         return TypedResults.Ok<IReadOnlyList<MovieResponse>>(
             [.. movies.Select(movie => movie.ToResponse(withActors))]);
     }
@@ -41,7 +39,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         [FromQuery] bool withActors = false,
         CancellationToken ct = default)
     {
-        var movie = await _unitOfWork.Movies.GetByIdAsync(id, withActors, ct);
+        var movie = await unitOfWork.Movies.GetByIdAsync(id, withActors, ct);
         if (movie is null)
         {
             return TypedResults.NotFound();
@@ -53,7 +51,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
     [HttpGet("{id:int}/details", Name = nameof(GetMovieDetails))]
     public async Task<Results<Ok<MovieDetailResponse>, NotFound>> GetMovieDetails(int id, CancellationToken ct = default)
     {
-        var movie = await _unitOfWork.Movies.GetDetailsByIdAsync(id, ct);
+        var movie = await unitOfWork.Movies.GetDetailsByIdAsync(id, ct);
 
         if (movie is null)
         {
@@ -94,8 +92,8 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
 
         var movie = request.ToEntity(director, country, genres, actors);
 
-        _unitOfWork.Movies.Add(movie);
-        await _unitOfWork.SaveChangesAsync(ct);
+        unitOfWork.Movies.Add(movie);
+        await unitOfWork.SaveChangesAsync(ct);
 
         return TypedResults.CreatedAtRoute(
             movie.ToResponse(includeActors: true),
@@ -109,7 +107,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         UpdateMovieRequest request,
         CancellationToken ct = default)
     {
-        var movie = await _unitOfWork.Movies.GetForUpdateAsync(id, ct);
+        var movie = await unitOfWork.Movies.GetForUpdateAsync(id, ct);
 
         if (movie is null)
         {
@@ -142,21 +140,21 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
 
         request.UpdateEntity(movie, director, country, genres, actors);
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
 
     [HttpDelete("{id:int}")]
     public async Task<Results<NoContent, NotFound>> DeleteMovie(int id, CancellationToken ct = default)
     {
-        var movie = await _unitOfWork.Movies.FindByIdAsync(id, ct);
+        var movie = await unitOfWork.Movies.FindByIdAsync(id, ct);
         if (movie is null)
         {
             return TypedResults.NotFound();
         }
 
-        _unitOfWork.Movies.Remove(movie);
-        await _unitOfWork.SaveChangesAsync(ct);
+        unitOfWork.Movies.Remove(movie);
+        await unitOfWork.SaveChangesAsync(ct);
         return TypedResults.NoContent();
     }
 
@@ -193,22 +191,22 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         Func<Actor, MovieActor> createMovieActor,
         CancellationToken ct)
     {
-        var movieExists = await _unitOfWork.Movies.ExistsAsync(movieId, ct);
-        var actor = await _unitOfWork.Actors.FindByIdAsync(actorId, ct);
+        var movieExists = await unitOfWork.Movies.ExistsAsync(movieId, ct);
+        var actor = await unitOfWork.Actors.FindByIdAsync(actorId, ct);
         if (!movieExists || actor is null)
         {
             return TypedResults.NotFound();
         }
 
-        var associationExists = await _unitOfWork.MovieActors.ExistsAsync(movieId, actorId, ct);
+        var associationExists = await unitOfWork.MovieActors.ExistsAsync(movieId, actorId, ct);
         if (associationExists)
         {
             return TypedResults.Conflict(new ApiErrorResponse("This actor is already associated with the movie."));
         }
 
         var movieActor = createMovieActor(actor);
-        _unitOfWork.MovieActors.Add(movieActor);
-        await _unitOfWork.SaveChangesAsync(ct);
+        unitOfWork.MovieActors.Add(movieActor);
+        await unitOfWork.SaveChangesAsync(ct);
 
         return TypedResults.CreatedAtRoute(
             movieActor.ToResponse(),
@@ -219,25 +217,25 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
     private async Task<List<Genre>?> FindGenresAsync(IEnumerable<int> ids, CancellationToken ct)
     {
         var uniqueIds = ids.Distinct().ToArray();
-        var genres = await _unitOfWork.Genres.GetByIdsAsync(uniqueIds, ct);
+        var genres = await unitOfWork.Genres.GetByIdsAsync(uniqueIds, ct);
 
         return genres.Count == uniqueIds.Length ? genres : null;
     }
 
     private Task<Director?> FindDirectorAsync(int id, CancellationToken ct)
     {
-        return _unitOfWork.Directors.FindByIdAsync(id, ct);
+        return unitOfWork.Directors.FindByIdAsync(id, ct);
     }
 
     private Task<Country?> FindCountryAsync(int id, CancellationToken ct)
     {
-        return _unitOfWork.Countries.FindByIdAsync(id, ct);
+        return unitOfWork.Countries.FindByIdAsync(id, ct);
     }
 
     private async Task<List<Actor>?> FindActorsAsync(IEnumerable<int> ids, CancellationToken ct)
     {
         var uniqueIds = ids.Distinct().ToArray();
-        var actors = await _unitOfWork.Actors.GetByIdsAsync(uniqueIds, ct);
+        var actors = await unitOfWork.Actors.GetByIdsAsync(uniqueIds, ct);
 
         return actors.Count == uniqueIds.Length ? actors : null;
     }

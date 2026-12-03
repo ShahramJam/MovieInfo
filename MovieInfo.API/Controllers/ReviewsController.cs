@@ -14,21 +14,19 @@ namespace MovieInfo.API.Controllers;
 [Route("api")]
 [ApiController]
 public class ReviewsController(IUnitOfWork unitOfWork) : ControllerBase
-{
-    private readonly IUnitOfWork _unitOfWork = unitOfWork;
-
+{ 
     [HttpGet("movies/{movieId:int}/reviews", Name = nameof(GetMovieReviews))]
     public async Task<Results<Ok<IReadOnlyList<ReviewResponse>>, NotFound>> GetMovieReviews(
         int movieId,
         CancellationToken ct = default)
     {
-        var movieExists = await _unitOfWork.Movies.ExistsAsync(movieId, ct);
+        var movieExists = await unitOfWork.Movies.ExistsAsync(movieId, ct);
         if (!movieExists)
         {
             return TypedResults.NotFound();
         }
 
-        var reviews = await _unitOfWork.Reviews.GetByMovieIdAsync(movieId, ct);
+        var reviews = await unitOfWork.Reviews.GetByMovieIdAsync(movieId, ct);
 
         return TypedResults.Ok<IReadOnlyList<ReviewResponse>>(
             [.. reviews.Select(review => review.ToResponse())]);
@@ -40,7 +38,7 @@ public class ReviewsController(IUnitOfWork unitOfWork) : ControllerBase
         CreateReviewRequest request,
         CancellationToken ct = default)
     {
-        var movieExists = await _unitOfWork.Movies.ExistsAsync(movieId, ct);
+        var movieExists = await unitOfWork.Movies.ExistsAsync(movieId, ct);
         if (!movieExists)
         {
             return TypedResults.NotFound();
@@ -48,8 +46,8 @@ public class ReviewsController(IUnitOfWork unitOfWork) : ControllerBase
 
         var review = request.ToEntity(movieId);
 
-        _unitOfWork.Reviews.Add(review);
-        await _unitOfWork.SaveChangesAsync(ct);
+        unitOfWork.Reviews.Add(review);
+        await unitOfWork.SaveChangesAsync(ct);
 
         return TypedResults.CreatedAtRoute(
             review.ToResponse(),
@@ -60,14 +58,14 @@ public class ReviewsController(IUnitOfWork unitOfWork) : ControllerBase
     [HttpDelete("reviews/{id:int}")]
     public async Task<Results<NoContent, NotFound>> DeleteReview(int id, CancellationToken ct = default)
     {
-        var review = await _unitOfWork.Reviews.FindByIdAsync(id, ct);
+        var review = await unitOfWork.Reviews.FindByIdAsync(id, ct);
         if (review is null)
         {
             return TypedResults.NotFound();
         }
 
-        _unitOfWork.Reviews.Remove(review);
-        await _unitOfWork.SaveChangesAsync(ct);
+        unitOfWork.Reviews.Remove(review);
+        await unitOfWork.SaveChangesAsync(ct);
 
         return TypedResults.NoContent();
     }
