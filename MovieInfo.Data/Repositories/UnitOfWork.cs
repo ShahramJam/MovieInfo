@@ -1,9 +1,11 @@
+using MovieInfo.Core.DomainContracts;
 using MovieInfo.Core.Interfaces;
+using MovieInfo.Data.Context;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.Data.Data
+namespace MovieInfo.Data.Repositories
 {
     public sealed class UnitOfWork(
         MovieInfoDbContext context,

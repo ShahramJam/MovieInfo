@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MovieInfo.Core.Models;
 using System.Collections.Generic;
 
-namespace MovieInfo.Data.Data.Configurations;
+namespace MovieInfo.Data.Configurations;
 
 public sealed class GenreConfiguration : IEntityTypeConfiguration<Genre>
 {

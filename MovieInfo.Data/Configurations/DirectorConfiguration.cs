@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MovieInfo.Core.Models;
 
-namespace MovieInfo.Data.Data.Configurations;
+namespace MovieInfo.Data.Configurations;
 
 public sealed class DirectorConfiguration : IEntityTypeConfiguration<Director>
 {

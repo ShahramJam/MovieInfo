@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using MovieInfo.Core.DomainContracts;
 using MovieInfo.Core.DTOs.Mappings;
 using MovieInfo.Core.DTOs.Movies;
-using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
-using MovieInfo.Data.Data;
+using MovieInfo.Data.Context;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -73,12 +73,11 @@ public sealed class MovieRepository(MovieInfoDbContext context) : IMovieReposito
         {
             query = query
                 .Include(movie => movie.MovieActors)
-                .ThenInclude(movieActor => movieActor.Actor);
+                .ThenInclude(movieActor => movieActor.Actor)
+                .AsSplitQuery();
         }
 
-        return await query
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(movie => movie.Id == id, ct);
+        return await query.FirstOrDefaultAsync(movie => movie.Id == id, ct);
     }
 
     public async Task<MovieDetailResponse?> GetDetailsByIdAsync(int id, CancellationToken ct = default)
@@ -101,7 +100,7 @@ public sealed class MovieRepository(MovieInfoDbContext context) : IMovieReposito
 
     public async Task<Movie?> FindByIdAsync(int id, CancellationToken ct = default)
     {
-        return await _context.Movies.FindAsync(new object?[] { id }, ct);
+        return await _context.Movies.FindAsync([id], ct);
     }
 
     public Task<bool> ExistsAsync(int id, CancellationToken ct = default)

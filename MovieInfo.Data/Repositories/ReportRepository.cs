@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MovieInfo.Core.DTOs.Reports;
 using MovieInfo.Core.Interfaces;
-using MovieInfo.Data.Data;
+using MovieInfo.Data.Context;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
