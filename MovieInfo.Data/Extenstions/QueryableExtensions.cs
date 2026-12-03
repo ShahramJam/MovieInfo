@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MovieInfo.Core.DTOs.Paging;
- 
+
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;

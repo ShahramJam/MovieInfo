@@ -22,7 +22,7 @@ public class ReportsController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpGet("movies/average-ratings")]
-    public async Task<Ok<PagedResult<GenreAverageRatingResponse>>> GetAverageRatingsPerGenre([FromQuery] PaginationParams pagination,CancellationToken ct = default)
+    public async Task<Ok<PagedResult<GenreAverageRatingResponse>>> GetAverageRatingsPerGenre([FromQuery] PaginationParams pagination, CancellationToken ct = default)
     {
         return TypedResults.Ok(
             await unitOfWork.Reports.GetAverageRatingsPerGenreAsync(pagination, ct));
@@ -36,7 +36,7 @@ public class ReportsController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpGet("movies/longest-per-country")]
-    public async Task<Ok<PagedResult<CountryLongestMovieResponse>>> GetLongestMoviesPerCountry([FromQuery] PaginationParams pagination,CancellationToken ct = default)
+    public async Task<Ok<PagedResult<CountryLongestMovieResponse>>> GetLongestMoviesPerCountry([FromQuery] PaginationParams pagination, CancellationToken ct = default)
     {
         return TypedResults.Ok(
             await unitOfWork.Reports.GetLongestMoviesPerCountryAsync(pagination, ct));
@@ -50,7 +50,7 @@ public class ReportsController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpGet("genres/popular")]
-    public async Task<Ok<PagedResult<GenrePopularityResponse>>> GetPopularGenres([FromQuery] PaginationParams pagination,CancellationToken ct = default)
+    public async Task<Ok<PagedResult<GenrePopularityResponse>>> GetPopularGenres([FromQuery] PaginationParams pagination, CancellationToken ct = default)
     {
         return TypedResults.Ok(
             await unitOfWork.Reports.GetPopularGenresAsync(pagination, ct));

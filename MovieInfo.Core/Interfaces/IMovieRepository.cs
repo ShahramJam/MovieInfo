@@ -1,7 +1,6 @@
 using MovieInfo.Core.DTOs.Movies;
 using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.Models;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 

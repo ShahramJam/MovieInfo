@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace MovieInfo.Core.Interfaces;
 
- 
+
 public interface IReportRepository
 {
     Task<List<GenreTopMoviesResponse>> GetTopFiveMoviesPerGenreAsync(CancellationToken ct = default);

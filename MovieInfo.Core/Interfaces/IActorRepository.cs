@@ -14,5 +14,5 @@ public interface IActorRepository
     Task<List<Actor>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken ct = default);
     void Add(Actor actor);
     Task<PagedResult<Actor>> GetPagedAsync(PaginationParams pagination, CancellationToken ct = default);
-    
+
 }

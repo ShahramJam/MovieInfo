@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 namespace MovieInfo.Data.Repositories;
 
 public sealed class ActorRepository(MovieInfoDbContext context) : IActorRepository
-{ 
+{
     public Task<List<Actor>> GetAllAsync(CancellationToken ct = default)
     {
         return context.Actors
@@ -50,7 +50,7 @@ public sealed class ActorRepository(MovieInfoDbContext context) : IActorReposito
         PaginationParams pagination,
         CancellationToken ct = default)
     {
-        return await context.Actors.AsNoTracking().OrderBy(a => a.Name).ToPagedResultAsync(pagination, ct); 
+        return await context.Actors.AsNoTracking().OrderBy(a => a.Name).ToPagedResultAsync(pagination, ct);
     }
 
 }

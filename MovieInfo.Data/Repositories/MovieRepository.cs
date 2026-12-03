@@ -6,7 +6,6 @@ using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using MovieInfo.Data.Context;
 using MovieInfo.Data.Extenstions;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,7 +52,7 @@ public sealed class MovieRepository(MovieInfoDbContext context) : IMovieReposito
 
         return query.OrderBy(m => m.Title).ToPagedResultAsync(queryParams, ct);
     }
-     
+
     public async Task<Movie?> GetByIdAsync(int id, bool withActors, CancellationToken ct = default)
     {
         var query = context.Movies

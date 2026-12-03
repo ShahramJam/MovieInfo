@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace MovieInfo.Data.Repositories;
 
 public sealed class GenreRepository(MovieInfoDbContext context) : IGenreRepository
-{ 
+{
     public async Task<List<Genre>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken ct = default)
     {
         var uniqueIds = ids.Distinct().ToArray();

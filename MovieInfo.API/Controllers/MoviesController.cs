@@ -215,6 +215,10 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         }
 
         var uniqueGenreIds = genreIds.Distinct().ToArray();
+        if (uniqueGenreIds.Length == 0)
+        {
+            return (null, BadRequestProblem("Invalid genre", "At least one genre must be specified."));
+        }
         var genres = await unitOfWork.Genres.GetByIdsAsync(uniqueGenreIds, ct);
         if (genres.Count != uniqueGenreIds.Length)
         {

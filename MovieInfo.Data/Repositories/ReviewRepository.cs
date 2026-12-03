@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 namespace MovieInfo.Data.Repositories;
 
 public sealed class ReviewRepository(MovieInfoDbContext context) : IReviewRepository
-{ 
+{
     public Task<PagedResult<Review>> GetPagedByMovieIdAsync(int movieId, PaginationParams pagination, CancellationToken ct = default)
     {
         return context.Reviews
