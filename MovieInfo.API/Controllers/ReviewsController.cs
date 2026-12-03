@@ -2,10 +2,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using MovieInfo.Core.DTOs.Mappings;
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.DTOs.Reviews;
 using MovieInfo.Core.Interfaces;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,11 +13,12 @@ namespace MovieInfo.API.Controllers;
 [Route("api")]
 [ApiController]
 public class ReviewsController(IUnitOfWork unitOfWork) : ControllerBase
-{ 
+{
     [HttpGet("movies/{movieId:int}/reviews", Name = nameof(GetMovieReviews))]
-    public async Task<Results<Ok<IReadOnlyList<ReviewResponse>>, NotFound>> GetMovieReviews(
-        int movieId,
-        CancellationToken ct = default)
+    public async Task<Results<Ok<PagedResult<ReviewResponse>>, NotFound>> GetMovieReviews(
+    int movieId,
+    [FromQuery] PaginationParams pagination,
+    CancellationToken ct = default)
     {
         var movieExists = await unitOfWork.Movies.ExistsAsync(movieId, ct);
         if (!movieExists)
@@ -26,11 +26,11 @@ public class ReviewsController(IUnitOfWork unitOfWork) : ControllerBase
             return TypedResults.NotFound();
         }
 
-        var reviews = await unitOfWork.Reviews.GetByMovieIdAsync(movieId, ct);
+        var pagedReviews = await unitOfWork.Reviews.GetPagedByMovieIdAsync(movieId, pagination, ct);
 
-        return TypedResults.Ok<IReadOnlyList<ReviewResponse>>(
-            [.. reviews.Select(review => review.ToResponse())]);
+        return TypedResults.Ok(pagedReviews.Map(review => review.ToResponse()));
     }
+
 
     [HttpPost("movies/{movieId:int}/reviews")]
     public async Task<Results<CreatedAtRoute<ReviewResponse>, NotFound>> CreateMovieReview(

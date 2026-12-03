@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using MovieInfo.Core.DomainContracts;
 using MovieInfo.Core.DTOs.Mappings;
 using MovieInfo.Core.DTOs.Movies;
+using MovieInfo.Core.DTOs.Paging;
+using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using MovieInfo.Data.Context;
+using MovieInfo.Data.Extenstions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -13,56 +15,48 @@ namespace MovieInfo.Data.Repositories;
 
 public sealed class MovieRepository(MovieInfoDbContext context) : IMovieRepository
 {
-    private readonly MovieInfoDbContext _context = context;
-
-    public async Task<List<Movie>> GetMoviesAsync(
-        string? genre,
-        int? year,
-        string? actor,
-        bool withActors,
-        CancellationToken ct = default)
+    public Task<PagedResult<Movie>> GetPagedMoviesAsync(
+    MovieQueryParams queryParams,
+    CancellationToken ct = default)
     {
-        var query = _context.Movies
+        var query = context.Movies
             .AsNoTracking()
-            .Include(movie => movie.Director)
-            .Include(movie => movie.Country)
+            .Include(m => m.Director)
+            .Include(m => m.Country)
+            .Include(m => m.Genres)
             .AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(genre))
-        {
-            var genreFilter = genre.Trim();
-            query = query.Where(movie => movie.Genres.Any(item => item.Name.Contains(genreFilter)));
-        }
-
-        if (year.HasValue)
-        {
-            query = query.Where(movie => movie.Year == year.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(actor))
-        {
-            var actorFilter = actor.Trim();
-            query = query.Where(movie => movie.MovieActors.Any(
-                movieActor => movieActor.Actor.Name.Contains(actorFilter)));
-        }
-
-        query = query
-            .Include(movie => movie.Genres)
-            .OrderBy(movie => movie.Title);
-
-        if (withActors)
+        if (queryParams.WithActors)
         {
             query = query
-                .Include(movie => movie.MovieActors)
-                .ThenInclude(movieActor => movieActor.Actor);
+                .Include(m => m.MovieActors)
+                .ThenInclude(ma => ma.Actor)
+                .AsSplitQuery();
         }
 
-        return await query.AsSplitQuery().ToListAsync(ct);
-    }
+        if (!string.IsNullOrWhiteSpace(queryParams.Genre))
+        {
+            var genre = queryParams.Genre.Trim();
+            query = query.Where(m => m.Genres.Any(g => g.Name.Contains(genre)));
+        }
 
+        if (queryParams.Year.HasValue)
+        {
+            query = query.Where(m => m.Year == queryParams.Year.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(queryParams.Actor))
+        {
+            var actor = queryParams.Actor.Trim();
+            query = query.Where(m => m.MovieActors.Any(ma => ma.Actor.Name.Contains(actor)));
+        }
+
+        return query.OrderBy(m => m.Title).ToPagedResultAsync(queryParams, ct);
+    }
+     
     public async Task<Movie?> GetByIdAsync(int id, bool withActors, CancellationToken ct = default)
     {
-        var query = _context.Movies
+        var query = context.Movies
             .AsNoTracking()
             .Include(movie => movie.Director)
             .Include(movie => movie.Country)
@@ -82,7 +76,7 @@ public sealed class MovieRepository(MovieInfoDbContext context) : IMovieReposito
 
     public async Task<MovieDetailResponse?> GetDetailsByIdAsync(int id, CancellationToken ct = default)
     {
-        return await _context.Movies
+        return await context.Movies
             .AsNoTracking()
             .Where(movie => movie.Id == id)
             .AsSplitQuery()
@@ -92,29 +86,33 @@ public sealed class MovieRepository(MovieInfoDbContext context) : IMovieReposito
 
     public async Task<Movie?> GetForUpdateAsync(int id, CancellationToken ct = default)
     {
-        return await _context.Movies
+        return await context.Movies
+            .Include(movie => movie.MovieDetails)
             .Include(movie => movie.Genres)
             .Include(movie => movie.MovieActors)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(movie => movie.Id == id, ct);
     }
 
     public async Task<Movie?> FindByIdAsync(int id, CancellationToken ct = default)
     {
-        return await _context.Movies.FindAsync([id], ct);
+        return await context.Movies.FindAsync([id], ct);
     }
 
     public Task<bool> ExistsAsync(int id, CancellationToken ct = default)
     {
-        return _context.Movies.AnyAsync(movie => movie.Id == id, ct);
+        return context.Movies.AnyAsync(movie => movie.Id == id, ct);
     }
 
     public void Add(Movie movie)
     {
-        _context.Movies.Add(movie);
+        context.Movies.Add(movie);
     }
 
     public void Remove(Movie movie)
     {
-        _context.Movies.Remove(movie);
+        context.Movies.Remove(movie);
     }
+
+
 }
