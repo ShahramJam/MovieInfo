@@ -14,13 +14,11 @@ namespace MovieInfo.API.Controllers;
 [Route("api/actors")]
 [ApiController]
 public class ActorsController(IUnitOfWork unitOfWork) : ControllerBase
-{
-    private readonly IUnitOfWork _unitOfWork = unitOfWork;
-
+{ 
     [HttpGet]
     public async Task<Ok<IReadOnlyList<ActorResponse>>> GetActors(CancellationToken ct = default)
     {
-        var actors = await _unitOfWork.Actors.GetAllAsync(ct);
+        var actors = await unitOfWork.Actors.GetAllAsync(ct);
 
         return TypedResults.Ok<IReadOnlyList<ActorResponse>>(
             [.. actors.Select(actor => actor.ToResponse())]);
@@ -29,7 +27,7 @@ public class ActorsController(IUnitOfWork unitOfWork) : ControllerBase
     [HttpGet("{id:int}", Name = nameof(GetActor))]
     public async Task<Results<Ok<ActorResponse>, NotFound>> GetActor(int id, CancellationToken ct = default)
     {
-        var actor = await _unitOfWork.Actors.GetByIdAsync(id, ct);
+        var actor = await unitOfWork.Actors.GetByIdAsync(id, ct);
 
         return actor is null
             ? TypedResults.NotFound()
@@ -43,8 +41,8 @@ public class ActorsController(IUnitOfWork unitOfWork) : ControllerBase
     {
         var actor = request.ToEntity();
 
-        _unitOfWork.Actors.Add(actor);
-        await _unitOfWork.SaveChangesAsync(ct);
+        unitOfWork.Actors.Add(actor);
+        await unitOfWork.SaveChangesAsync(ct);
 
         return TypedResults.CreatedAtRoute(actor.ToResponse(), nameof(GetActor), new { id = actor.Id });
     }
@@ -55,14 +53,14 @@ public class ActorsController(IUnitOfWork unitOfWork) : ControllerBase
         UpdateActorRequest request,
         CancellationToken ct = default)
     {
-        var actor = await _unitOfWork.Actors.FindByIdAsync(id, ct);
+        var actor = await unitOfWork.Actors.FindByIdAsync(id, ct);
         if (actor is null)
         {
             return TypedResults.NotFound();
         }
 
         request.UpdateEntity(actor);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await unitOfWork.SaveChangesAsync(ct);
 
         return TypedResults.NoContent();
     }
