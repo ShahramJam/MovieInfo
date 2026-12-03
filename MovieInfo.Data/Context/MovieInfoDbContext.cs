@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MovieInfo.Core.Models;
 
-namespace MovieInfo.Data.Data;
+namespace MovieInfo.Data.Context;
 
 public class MovieInfoDbContext(DbContextOptions<MovieInfoDbContext> options) : DbContext(options)
 {

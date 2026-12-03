@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using MovieInfo.Data.Data;
+using MovieInfo.Data.Context;
 using System.Threading;
 using System.Threading.Tasks;
 

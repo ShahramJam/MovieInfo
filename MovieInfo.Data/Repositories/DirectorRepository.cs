@@ -1,6 +1,6 @@
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
-using MovieInfo.Data.Data;
+using MovieInfo.Data.Context;
 using System.Threading;
 using System.Threading.Tasks;
 

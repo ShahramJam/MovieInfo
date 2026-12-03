@@ -2,7 +2,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MovieInfo.Core.Interfaces;
-using MovieInfo.Data.Data;
+using MovieInfo.Data.Context;
+using MovieInfo.Data.Repositories;
+using MovieInfo.Data.Seed;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -30,12 +32,9 @@ public static class PersistenceExtensions
         return services;
     }
 
-    private static IServiceCollection AddRepositoriesFromAssembly(
-       this IServiceCollection services,
-       Assembly? assembly = null)
+    private static IServiceCollection AddRepositoriesFromAssembly(this IServiceCollection services, Assembly assembly)
     {
-        assembly ??= Assembly.GetCallingAssembly();
-
+        ArgumentNullException.ThrowIfNull(assembly);
         // Enable Lazy<T> support for UnitOfWork
         services.AddTransient(typeof(Lazy<>), typeof(LazyService<>));
 

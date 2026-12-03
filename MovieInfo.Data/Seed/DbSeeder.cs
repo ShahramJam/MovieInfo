@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 
-namespace MovieInfo.Data.Data
+namespace MovieInfo.Data.Seed
 {
     public static class DbSeeder
     {

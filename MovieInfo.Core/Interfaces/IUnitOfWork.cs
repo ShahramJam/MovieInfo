@@ -1,3 +1,4 @@
+using MovieInfo.Core.DomainContracts;
 using System.Threading;
 using System.Threading.Tasks;
 
