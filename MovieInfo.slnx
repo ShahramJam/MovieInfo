@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MovieInfo.API/MovieInfo.API.csproj" />
+  <Project Path="MovieInfo.Core/MovieInfo.Core.csproj" Id="f21cb4bd-061d-47c7-864a-94ba4e14c8a8" />
+  <Project Path="MovieInfo.Data/MovieInfo.Data.csproj" Id="08caf953-e52d-45b3-b5bc-0ebbc55f2514" />
+</Solution>

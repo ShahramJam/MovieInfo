@@ -1,0 +1,6 @@
+@MovieInfo_API_HostAddress = http://localhost:5262
+
+GET {{MovieInfo_API_HostAddress}}/Movies/
+Accept: application/json
+
+###
