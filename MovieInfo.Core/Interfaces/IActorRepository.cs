@@ -1,3 +1,4 @@
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.Models;
 using System.Collections.Generic;
 using System.Threading;
@@ -12,4 +13,6 @@ public interface IActorRepository
     Task<Actor?> FindByIdAsync(int id, CancellationToken ct = default);
     Task<List<Actor>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken ct = default);
     void Add(Actor actor);
+    Task<PagedResult<Actor>> GetPagedAsync(PaginationParams pagination, CancellationToken ct = default);
+    
 }

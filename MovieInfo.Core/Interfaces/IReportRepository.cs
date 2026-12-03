@@ -1,3 +1,4 @@
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.DTOs.Reports;
 using System.Collections.Generic;
 using System.Threading;
@@ -5,12 +6,13 @@ using System.Threading.Tasks;
 
 namespace MovieInfo.Core.Interfaces;
 
+ 
 public interface IReportRepository
 {
     Task<List<GenreTopMoviesResponse>> GetTopFiveMoviesPerGenreAsync(CancellationToken ct = default);
-    Task<List<GenreAverageRatingResponse>> GetAverageRatingsPerGenreAsync(CancellationToken ct = default);
+    Task<PagedResult<GenreAverageRatingResponse>> GetAverageRatingsPerGenreAsync(PaginationParams pagination, CancellationToken ct = default);
     Task<List<ActorActivityResponse>> GetMostActiveActorsAsync(CancellationToken ct = default);
-    Task<List<CountryLongestMovieResponse>> GetLongestMoviesPerCountryAsync(CancellationToken ct = default);
+    Task<PagedResult<CountryLongestMovieResponse>> GetLongestMoviesPerCountryAsync(PaginationParams pagination, CancellationToken ct = default);
     Task<List<MovieReviewCountResponse>> GetMoviesWithMostReviewsAsync(CancellationToken ct = default);
-    Task<List<GenrePopularityResponse>> GetPopularGenresAsync(CancellationToken ct = default);
+    Task<PagedResult<GenrePopularityResponse>> GetPopularGenresAsync(PaginationParams pagination, CancellationToken ct = default);
 }

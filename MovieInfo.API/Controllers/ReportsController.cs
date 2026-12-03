@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.DTOs.Reports;
 using MovieInfo.Core.Interfaces;
 using System.Collections.Generic;
@@ -12,7 +13,7 @@ namespace MovieInfo.API.Controllers;
 [Route("api/reports")]
 [ApiController]
 public class ReportsController(IUnitOfWork unitOfWork) : ControllerBase
-{ 
+{
     [HttpGet("movies/top5pergenre")]
     public async Task<Ok<IReadOnlyList<GenreTopMoviesResponse>>> GetTopFiveMoviesPerGenre(CancellationToken ct = default)
     {
@@ -21,10 +22,10 @@ public class ReportsController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpGet("movies/average-ratings")]
-    public async Task<Ok<IReadOnlyList<GenreAverageRatingResponse>>> GetAverageRatingsPerGenre(CancellationToken ct = default)
+    public async Task<Ok<PagedResult<GenreAverageRatingResponse>>> GetAverageRatingsPerGenre([FromQuery] PaginationParams pagination,CancellationToken ct = default)
     {
-        return TypedResults.Ok<IReadOnlyList<GenreAverageRatingResponse>>(
-            await unitOfWork.Reports.GetAverageRatingsPerGenreAsync(ct));
+        return TypedResults.Ok(
+            await unitOfWork.Reports.GetAverageRatingsPerGenreAsync(pagination, ct));
     }
 
     [HttpGet("actors/most-active")]
@@ -35,10 +36,10 @@ public class ReportsController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpGet("movies/longest-per-country")]
-    public async Task<Ok<IReadOnlyList<CountryLongestMovieResponse>>> GetLongestMoviesPerCountry(CancellationToken ct = default)
+    public async Task<Ok<PagedResult<CountryLongestMovieResponse>>> GetLongestMoviesPerCountry([FromQuery] PaginationParams pagination,CancellationToken ct = default)
     {
-        return TypedResults.Ok<IReadOnlyList<CountryLongestMovieResponse>>(
-            await unitOfWork.Reports.GetLongestMoviesPerCountryAsync(ct));
+        return TypedResults.Ok(
+            await unitOfWork.Reports.GetLongestMoviesPerCountryAsync(pagination, ct));
     }
 
     [HttpGet("movies/with-most-reviews")]
@@ -49,9 +50,9 @@ public class ReportsController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpGet("genres/popular")]
-    public async Task<Ok<IReadOnlyList<GenrePopularityResponse>>> GetPopularGenres(CancellationToken ct = default)
+    public async Task<Ok<PagedResult<GenrePopularityResponse>>> GetPopularGenres([FromQuery] PaginationParams pagination,CancellationToken ct = default)
     {
-        return TypedResults.Ok<IReadOnlyList<GenrePopularityResponse>>(
-            await unitOfWork.Reports.GetPopularGenresAsync(ct));
+        return TypedResults.Ok(
+            await unitOfWork.Reports.GetPopularGenresAsync(pagination, ct));
     }
 }

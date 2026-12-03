@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.DTOs.Reports;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
+using MovieInfo.Data.Extenstions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -11,66 +13,35 @@ namespace MovieInfo.Data.Repositories;
 
 public sealed class ReportRepository(MovieInfoDbContext context) : IReportRepository
 {
-    private readonly MovieInfoDbContext _context = context;
-
-    public async Task<List<GenreTopMoviesResponse>> GetTopFiveMoviesPerGenreAsync(CancellationToken ct = default)
+    public Task<List<GenreTopMoviesResponse>> GetTopFiveMoviesPerGenreAsync(CancellationToken ct = default)
     {
-        var genres = await _context.Genres
+        return context.Genres
             .AsNoTracking()
-            .OrderBy(genre => genre.Name)
-            .Select(genre => new { genre.Id, genre.Name })
+            .OrderBy(g => g.Name)
+            .Select(g => new GenreTopMoviesResponse(
+                g.Id,
+                g.Name,
+                g.Movies
+                    .Where(m => m.Reviews.Any())
+                    .OrderByDescending(m => m.Reviews.Average(r => (double)r.Rating))
+                    .ThenBy(m => m.Title)
+                    .Take(5)
+                    .Select(m => new MovieRatingResponse(
+                        m.Id,
+                        m.Title,
+                        m.Year,
+                        m.Reviews.Average(r => (double)r.Rating),
+                        m.Reviews.Count))
+                    .ToList()))
             .ToListAsync(ct);
-
-        var movieRatings = _context.Reviews
-            .AsNoTracking()
-            .GroupBy(review => review.MovieId)
-            .Select(group => new
-            {
-                MovieId = group.Key,
-                AverageRating = group.Average(review => (double)review.Rating),
-                ReviewCount = group.Count()
-            });
-
-        var ratedMovies = await _context.Movies
-            .AsNoTracking()
-            .SelectMany(
-                movie => movie.Genres,
-                (movie, genre) => new { Movie = movie, Genre = genre })
-            .Join(
-                movieRatings,
-                item => item.Movie.Id,
-                rating => rating.MovieId,
-                (item, rating) => new
-                {
-                    GenreId = item.Genre.Id,
-                    MovieId = item.Movie.Id,
-                    item.Movie.Title,
-                    item.Movie.Year,
-                    rating.AverageRating,
-                    rating.ReviewCount
-                })
-            .ToListAsync(ct);
-
-        return genres.Select(genre => new GenreTopMoviesResponse(
-            genre.Id,
-            genre.Name,
-            ratedMovies
-                .Where(movie => movie.GenreId == genre.Id)
-                .OrderByDescending(movie => movie.AverageRating)
-                .ThenBy(movie => movie.Title)
-                .Take(5)
-                .Select(movie => new MovieRatingResponse(
-                    movie.MovieId,
-                    movie.Title,
-                    movie.Year,
-                    movie.AverageRating,
-                    movie.ReviewCount))
-                .ToList())).ToList();
     }
 
-    public Task<List<GenreAverageRatingResponse>> GetAverageRatingsPerGenreAsync(CancellationToken ct = default)
+
+    public Task<PagedResult<GenreAverageRatingResponse>> GetAverageRatingsPerGenreAsync(
+        PaginationParams pagination,
+        CancellationToken ct = default)
     {
-        return _context.Genres
+        return context.Genres
             .AsNoTracking()
             .OrderBy(genre => genre.Name)
             .Select(genre => new GenreAverageRatingResponse(
@@ -78,36 +49,37 @@ public sealed class ReportRepository(MovieInfoDbContext context) : IReportReposi
                 genre.Name,
                 genre.Movies
                     .SelectMany(movie => movie.Reviews)
-                    .Select(review => (double?)review.Rating)
-                    .Average(),
+                    .Average(review => (double?)review.Rating),
                 genre.Movies
                     .SelectMany(movie => movie.Reviews)
                     .Count()))
-            .ToListAsync(ct);
+            .ToPagedResultAsync(pagination, ct);
     }
 
     public async Task<List<ActorActivityResponse>> GetMostActiveActorsAsync(CancellationToken ct = default)
     {
-        var actors = await _context.Actors
-            .AsNoTracking()
-            .Select(actor => new ActorActivityResponse(actor.Id, actor.Name, actor.MovieActors.Count))
-            .ToListAsync(ct);
+        var maxCount = await context.Actors
+            .Select(a => (int?)a.MovieActors.Count)
+            .MaxAsync(ct);
 
-        if (actors.Count == 0)
+        if (maxCount is null)
         {
-            return actors;
+            return [];
         }
 
-        var highestMovieCount = actors.Max(actor => actor.MovieCount);
-        return actors
-            .Where(actor => actor.MovieCount == highestMovieCount)
-            .OrderBy(actor => actor.Name)
-            .ToList();
+        return await context.Actors
+            .AsNoTracking()
+            .Where(a => a.MovieActors.Count == maxCount.Value)
+            .OrderBy(a => a.Name)
+            .Select(a => new ActorActivityResponse(a.Id, a.Name, a.MovieActors.Count))
+            .ToListAsync(ct);
     }
 
-    public async Task<List<CountryLongestMovieResponse>> GetLongestMoviesPerCountryAsync(CancellationToken ct = default)
+    public Task<PagedResult<CountryLongestMovieResponse>> GetLongestMoviesPerCountryAsync(
+     PaginationParams pagination,
+     CancellationToken ct = default)
     {
-        var longestDurations = _context.Movies
+        var longestDurations = context.Movies
             .GroupBy(movie => movie.CountryId)
             .Select(group => new
             {
@@ -115,54 +87,55 @@ public sealed class ReportRepository(MovieInfoDbContext context) : IReportReposi
                 Duration = group.Max(movie => movie.Duration)
             });
 
-        return await _context.Movies
+        return context.Movies
             .AsNoTracking()
             .Join(
                 longestDurations,
                 movie => new { movie.CountryId, movie.Duration },
                 longest => new { longest.CountryId, longest.Duration },
-                (movie, longest) => new CountryLongestMovieResponse(
-                    movie.CountryId,
-                    movie.Country.Name,
-                    movie.Id,
-                    movie.Title,
-                    movie.Year,
-                    movie.Duration))
-            .OrderBy(movie => movie.Country)
+                (movie, _) => movie)
+            .OrderBy(movie => movie.Country.Name)
             .ThenBy(movie => movie.Title)
-            .ToListAsync(ct);
-    }
-
-    public async Task<List<MovieReviewCountResponse>> GetMoviesWithMostReviewsAsync(CancellationToken ct = default)
-    {
-        var movies = await _context.Movies
-            .AsNoTracking()
-            .Select(movie => new MovieReviewCountResponse(
+            .Select(movie => new CountryLongestMovieResponse(
+                movie.CountryId,
+                movie.Country.Name,
                 movie.Id,
                 movie.Title,
                 movie.Year,
-                movie.Reviews.Count))
-            .ToListAsync(ct);
+                movie.Duration))
+            .ToPagedResultAsync(pagination, ct);
+    }
 
-        if (movies.Count == 0)
+
+    public async Task<List<MovieReviewCountResponse>> GetMoviesWithMostReviewsAsync(CancellationToken ct = default)
+    {
+        var maxReviews = await context.Movies
+            .Select(m => (int?)m.Reviews.Count)
+            .MaxAsync(ct);
+
+        if (maxReviews is null)
         {
-            return new List<MovieReviewCountResponse>();
+            return [];
         }
 
-        var mostReviews = movies.Max(movie => movie.ReviewCount);
-        return movies
-            .Where(movie => movie.ReviewCount == mostReviews)
-            .OrderBy(movie => movie.Title)
-            .ToList();
-    }
-
-    public Task<List<GenrePopularityResponse>> GetPopularGenresAsync(CancellationToken ct = default)
-    {
-        return _context.Genres
+        return await context.Movies
             .AsNoTracking()
-            .Select(genre => new GenrePopularityResponse(genre.Id, genre.Name, genre.Movies.Count))
-            .OrderByDescending(genre => genre.MovieCount)
-            .ThenBy(genre => genre.Genre)
+            .Where(m => m.Reviews.Count == maxReviews.Value)
+            .OrderBy(m => m.Title)
+            .Select(m => new MovieReviewCountResponse(m.Id, m.Title, m.Year, m.Reviews.Count))
             .ToListAsync(ct);
     }
+
+    public Task<PagedResult<GenrePopularityResponse>> GetPopularGenresAsync(
+        PaginationParams pagination,
+        CancellationToken ct = default)
+    {
+        return context.Genres
+            .AsNoTracking()
+            .OrderByDescending(genre => genre.Movies.Count)
+            .ThenBy(genre => genre.Name)
+            .Select(genre => new GenrePopularityResponse(genre.Id, genre.Name, genre.Movies.Count))
+            .ToPagedResultAsync(pagination, ct);
+    }
+
 }
