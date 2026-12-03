@@ -2,10 +2,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.Errors;
 using MovieInfo.Core.DTOs.Mappings;
 using MovieInfo.Core.DTOs.MovieActors;
 using MovieInfo.Core.DTOs.Movies;
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using System;
@@ -19,18 +19,21 @@ namespace MovieInfo.API.Controllers;
 [Route("api/movies")]
 [ApiController]
 public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
-{ 
+{
+    private sealed record MovieRelations(
+        Director Director,
+        Country Country,
+        List<Genre> Genres,
+        List<Actor> Actors);
+
     [HttpGet]
-    public async Task<Ok<IReadOnlyList<MovieResponse>>> GetMovies(
-        [FromQuery] string? genre,
-        [FromQuery] int? year,
-        [FromQuery] string? actor,
-        [FromQuery] bool withActors = false,
+    public async Task<Ok<PagedResult<MovieResponse>>> GetMovies(
+        [FromQuery] MovieQueryParams queryParams,
         CancellationToken ct = default)
     {
-        var movies = await unitOfWork.Movies.GetMoviesAsync(genre, year, actor, withActors, ct);
-        return TypedResults.Ok<IReadOnlyList<MovieResponse>>(
-            [.. movies.Select(movie => movie.ToResponse(withActors))]);
+        var pagedMovies = await unitOfWork.Movies.GetPagedMoviesAsync(queryParams, ct);
+
+        return TypedResults.Ok(pagedMovies.Map(movie => movie.ToResponse(queryParams.WithActors)));
     }
 
     [HttpGet("{id:int}", Name = nameof(GetMovie))]
@@ -62,35 +65,23 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<Results<CreatedAtRoute<MovieResponse>, BadRequest<ApiErrorResponse>>> CreateMovie(
+    public async Task<Results<CreatedAtRoute<MovieResponse>, ProblemHttpResult>> CreateMovie(
         CreateMovieRequest request,
         CancellationToken ct = default)
     {
-        var director = await FindDirectorAsync(request.DirectorId, ct);
-        if (director is null)
+        var (relations, error) = await ResolveRelationsAsync(
+            request.DirectorId,
+            request.CountryId,
+            request.GenreIds,
+            request.ActorIds ?? [],
+            ct);
+
+        if (error is not null)
         {
-            return TypedResults.BadRequest(new ApiErrorResponse("The director ID does not exist."));
+            return error;
         }
 
-        var country = await FindCountryAsync(request.CountryId, ct);
-        if (country is null)
-        {
-            return TypedResults.BadRequest(new ApiErrorResponse("The country ID does not exist."));
-        }
-
-        var genres = await FindGenresAsync(request.GenreIds, ct);
-        if (genres is null)
-        {
-            return TypedResults.BadRequest(new ApiErrorResponse("One or more genre IDs do not exist."));
-        }
-
-        var actors = await FindActorsAsync(request.ActorIds ?? new List<int>(), ct);
-        if (actors is null)
-        {
-            return TypedResults.BadRequest(new ApiErrorResponse("One or more actor IDs do not exist."));
-        }
-
-        var movie = request.ToEntity(director, country, genres, actors);
+        var movie = request.ToEntity(relations!.Director, relations.Country, relations.Genres, relations.Actors);
 
         unitOfWork.Movies.Add(movie);
         await unitOfWork.SaveChangesAsync(ct);
@@ -102,43 +93,30 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    public async Task<Results<NoContent, NotFound, BadRequest<ApiErrorResponse>>> UpdateMovie(
+    public async Task<Results<NoContent, NotFound, ProblemHttpResult>> UpdateMovie(
         int id,
         UpdateMovieRequest request,
         CancellationToken ct = default)
     {
         var movie = await unitOfWork.Movies.GetForUpdateAsync(id, ct);
-
         if (movie is null)
         {
             return TypedResults.NotFound();
         }
 
-        var director = await FindDirectorAsync(request.DirectorId, ct);
-        if (director is null)
+        var (relations, error) = await ResolveRelationsAsync(
+            request.DirectorId,
+            request.CountryId,
+            request.GenreIds,
+            request.ActorIds ?? [],
+            ct);
+
+        if (error is not null)
         {
-            return TypedResults.BadRequest(new ApiErrorResponse("The director ID does not exist."));
+            return error;
         }
 
-        var country = await FindCountryAsync(request.CountryId, ct);
-        if (country is null)
-        {
-            return TypedResults.BadRequest(new ApiErrorResponse("The country ID does not exist."));
-        }
-
-        var genres = await FindGenresAsync(request.GenreIds, ct);
-        if (genres is null)
-        {
-            return TypedResults.BadRequest(new ApiErrorResponse("One or more genre IDs do not exist."));
-        }
-
-        var actors = await FindActorsAsync(request.ActorIds ?? new List<int>(), ct);
-        if (actors is null)
-        {
-            return TypedResults.BadRequest(new ApiErrorResponse("One or more actor IDs do not exist."));
-        }
-
-        request.UpdateEntity(movie, director, country, genres, actors);
+        request.UpdateEntity(movie, relations!.Director, relations.Country, relations.Genres, relations.Actors);
 
         await unitOfWork.SaveChangesAsync(ct);
         return TypedResults.NoContent();
@@ -159,7 +137,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpPost("{movieId:int}/actors")]
-    public async Task<Results<CreatedAtRoute<ActorResponse>, NotFound, Conflict<ApiErrorResponse>>> AddActorToMovie(
+    public async Task<Results<CreatedAtRoute<ActorResponse>, NotFound, ProblemHttpResult>> AddActorToMovie(
         int movieId,
         AddMovieActorRequest request,
         CancellationToken ct = default)
@@ -172,7 +150,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
     }
 
     [HttpPost("{movieId:int}/actors/{actorId:int}")]
-    public async Task<Results<CreatedAtRoute<ActorResponse>, NotFound, Conflict<ApiErrorResponse>>> AddActorToMovie(
+    public async Task<Results<CreatedAtRoute<ActorResponse>, NotFound, ProblemHttpResult>> AddActorToMovie(
         int movieId,
         int actorId,
         AddMovieActorRoleRequest request,
@@ -185,7 +163,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
             ct);
     }
 
-    private async Task<Results<CreatedAtRoute<ActorResponse>, NotFound, Conflict<ApiErrorResponse>>> AddActorToMovieAsync(
+    private async Task<Results<CreatedAtRoute<ActorResponse>, NotFound, ProblemHttpResult>> AddActorToMovieAsync(
         int movieId,
         int actorId,
         Func<Actor, MovieActor> createMovieActor,
@@ -201,7 +179,10 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         var associationExists = await unitOfWork.MovieActors.ExistsAsync(movieId, actorId, ct);
         if (associationExists)
         {
-            return TypedResults.Conflict(new ApiErrorResponse("This actor is already associated with the movie."));
+            return TypedResults.Problem(
+                title: "Duplicate actor association",
+                detail: "This actor is already associated with the movie.",
+                statusCode: StatusCodes.Status409Conflict);
         }
 
         var movieActor = createMovieActor(actor);
@@ -214,30 +195,45 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
             new { id = movieId });
     }
 
-    private async Task<List<Genre>?> FindGenresAsync(IEnumerable<int> ids, CancellationToken ct)
+    private async Task<(MovieRelations? Relations, ProblemHttpResult? Error)> ResolveRelationsAsync(
+        int directorId,
+        int countryId,
+        IEnumerable<int> genreIds,
+        IEnumerable<int> actorIds,
+        CancellationToken ct)
     {
-        var uniqueIds = ids.Distinct().ToArray();
-        var genres = await unitOfWork.Genres.GetByIdsAsync(uniqueIds, ct);
+        var director = await unitOfWork.Directors.FindByIdAsync(directorId, ct);
+        if (director is null)
+        {
+            return (null, BadRequestProblem("Invalid director", $"Director with ID {directorId} does not exist."));
+        }
 
-        return genres.Count == uniqueIds.Length ? genres : null;
+        var country = await unitOfWork.Countries.FindByIdAsync(countryId, ct);
+        if (country is null)
+        {
+            return (null, BadRequestProblem("Invalid country", $"Country with ID {countryId} does not exist."));
+        }
+
+        var uniqueGenreIds = genreIds.Distinct().ToArray();
+        var genres = await unitOfWork.Genres.GetByIdsAsync(uniqueGenreIds, ct);
+        if (genres.Count != uniqueGenreIds.Length)
+        {
+            return (null, BadRequestProblem("Invalid genre", "One or more genre IDs do not exist."));
+        }
+
+        var uniqueActorIds = actorIds.Distinct().ToArray();
+        var actors = await unitOfWork.Actors.GetByIdsAsync(uniqueActorIds, ct);
+        if (actors.Count != uniqueActorIds.Length)
+        {
+            return (null, BadRequestProblem("Invalid actor", "One or more actor IDs do not exist."));
+        }
+
+        return (new MovieRelations(director, country, genres, actors), null);
     }
 
-    private Task<Director?> FindDirectorAsync(int id, CancellationToken ct)
-    {
-        return unitOfWork.Directors.FindByIdAsync(id, ct);
-    }
-
-    private Task<Country?> FindCountryAsync(int id, CancellationToken ct)
-    {
-        return unitOfWork.Countries.FindByIdAsync(id, ct);
-    }
-
-    private async Task<List<Actor>?> FindActorsAsync(IEnumerable<int> ids, CancellationToken ct)
-    {
-        var uniqueIds = ids.Distinct().ToArray();
-        var actors = await unitOfWork.Actors.GetByIdsAsync(uniqueIds, ct);
-
-        return actors.Count == uniqueIds.Length ? actors : null;
-    }
-
+    private static ProblemHttpResult BadRequestProblem(string title, string detail) =>
+        TypedResults.Problem(
+            title: title,
+            detail: detail,
+            statusCode: StatusCodes.Status400BadRequest);
 }

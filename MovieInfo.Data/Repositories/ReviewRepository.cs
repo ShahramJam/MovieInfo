@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using MovieInfo.Data.Context;
+using MovieInfo.Data.Extenstions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -10,12 +12,19 @@ using System.Threading.Tasks;
 namespace MovieInfo.Data.Repositories;
 
 public sealed class ReviewRepository(MovieInfoDbContext context) : IReviewRepository
-{
-    private readonly MovieInfoDbContext _context = context;
+{ 
+    public Task<PagedResult<Review>> GetPagedByMovieIdAsync(int movieId, PaginationParams pagination, CancellationToken ct = default)
+    {
+        return context.Reviews
+            .AsNoTracking()
+            .Where(r => r.MovieId == movieId)
+            .OrderByDescending(r => r.Id) // Nyaste recensionen först
+            .ToPagedResultAsync(pagination, ct);
+    }
 
     public Task<List<Review>> GetByMovieIdAsync(int movieId, CancellationToken ct = default)
     {
-        return _context.Reviews
+        return context.Reviews
             .AsNoTracking()
             .Where(review => review.MovieId == movieId)
             .OrderBy(review => review.Id)
@@ -24,16 +33,16 @@ public sealed class ReviewRepository(MovieInfoDbContext context) : IReviewReposi
 
     public async Task<Review?> FindByIdAsync(int id, CancellationToken ct = default)
     {
-        return await _context.Reviews.FindAsync(new object?[] { id }, ct);
+        return await context.Reviews.FindAsync(new object?[] { id }, ct);
     }
 
     public void Add(Review review)
     {
-        _context.Reviews.Add(review);
+        context.Reviews.Add(review);
     }
 
     public void Remove(Review review)
     {
-        _context.Reviews.Remove(review);
+        context.Reviews.Remove(review);
     }
 }

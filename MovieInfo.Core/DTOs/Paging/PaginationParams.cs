@@ -1,0 +1,26 @@
+﻿namespace MovieInfo.Core.DTOs.Paging;
+
+public record PaginationParams
+{
+    private const int MaxPageSize = 100;
+    private int _pageSize = 10;
+    private int _page = 1;
+
+    public int Page
+    {
+        get => _page;
+        init => _page = value < 1 ? 1 : value;
+    }
+
+    public int PageSize
+    {
+        get => _pageSize;
+        init => _pageSize = value switch
+        {
+            < 1 => 10,
+            > MaxPageSize => MaxPageSize,
+            _ => value
+        };
+    }
+}
+

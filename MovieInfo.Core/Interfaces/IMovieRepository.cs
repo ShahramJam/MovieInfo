@@ -1,14 +1,15 @@
 using MovieInfo.Core.DTOs.Movies;
+using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.Models;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.Core.DomainContracts;
+namespace MovieInfo.Core.Interfaces;
 
 public interface IMovieRepository
 {
-    Task<List<Movie>> GetMoviesAsync(string? genre, int? year, string? actor, bool withActors, CancellationToken ct = default);
+    Task<PagedResult<Movie>> GetPagedMoviesAsync(MovieQueryParams queryParams, CancellationToken ct = default);
     Task<Movie?> GetByIdAsync(int id, bool withActors, CancellationToken ct = default);
     Task<MovieDetailResponse?> GetDetailsByIdAsync(int id, CancellationToken ct = default);
     Task<Movie?> GetForUpdateAsync(int id, CancellationToken ct = default);

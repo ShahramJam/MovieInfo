@@ -1,4 +1,3 @@
-using MovieInfo.Core.DomainContracts;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
 using System;
