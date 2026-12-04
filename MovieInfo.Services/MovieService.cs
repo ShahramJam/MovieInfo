@@ -1,12 +1,12 @@
 ﻿using Microsoft.AspNetCore.JsonPatch;
 using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.Mappings;
 using MovieInfo.Core.DTOs.MovieActors;
 using MovieInfo.Core.DTOs.Movies;
 using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using MovieInfo.Service.Contracts;
+using MovieInfo.Services.Mappings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;

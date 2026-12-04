@@ -1,9 +1,8 @@
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace MovieInfo.Core.DTOs.Movies;
 
-public record UpdateMovieRequest(
+public record CreateMovieRequest(
     [Required, StringLength(200, MinimumLength = 1)] string Title,
     [Range(1888, 2100)] int Year,
     [Range(1, 1000)] int Duration,

@@ -27,6 +27,7 @@ public static class PersistenceExtensions
                 .UseAsyncSeeding(DbSeeder.SeedAsync));
 
         services.AddRepositoriesFromAssembly(typeof(MovieInfoDbContext).Assembly);
+
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
@@ -35,8 +36,8 @@ public static class PersistenceExtensions
     private static IServiceCollection AddRepositoriesFromAssembly(this IServiceCollection services, Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);
-        // Enable Lazy<T> support for UnitOfWork
-        services.AddTransient(typeof(Lazy<>), typeof(LazyService<>));
+
+        services.AddLazySupport();
 
         var repositoryTypes = assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false }
@@ -45,8 +46,7 @@ public static class PersistenceExtensions
         foreach (var implementationType in repositoryTypes)
         {
             // Finds IMovieRepository for MovieRepository, IActorRepository for ActorRepository, etc.
-            var interfaceType = implementationType.GetInterfaces()
-                .FirstOrDefault(i => i.Name == $"I{implementationType.Name}");
+            var interfaceType = implementationType.GetInterfaces().FirstOrDefault(i => i.Name == $"I{implementationType.Name}");
 
             if (interfaceType is not null)
             {
@@ -57,6 +57,5 @@ public static class PersistenceExtensions
         return services;
     }
 
-    private sealed class LazyService<T>(IServiceProvider provider)
-        : Lazy<T>(provider.GetRequiredService<T>) where T : notnull;
 }
+

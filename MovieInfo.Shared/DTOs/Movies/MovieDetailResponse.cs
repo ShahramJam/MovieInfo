@@ -1,6 +1,5 @@
 using MovieInfo.Core.DTOs.Actors;
 using MovieInfo.Core.DTOs.Reviews;
-using System.Collections.Generic;
 
 namespace MovieInfo.Core.DTOs.Movies;
 

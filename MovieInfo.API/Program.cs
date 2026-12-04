@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MovieInfo.API.Extensions.DI;
 using MovieInfo.API.Infrastructure;
+using MovieInfo.Presentation.Controllers;
 using Scalar.AspNetCore;
 using System.Linq;
 using System.Threading.Tasks;
@@ -22,10 +23,13 @@ namespace MovieInfo.API
             builder.Services.AddControllers(options =>
             {
                 options.InputFormatters.Insert(0, GetJsonPatchInputFormatter());
-            });
+            })
+                .AddApplicationPart(typeof(MoviesController).Assembly);
+
             builder.Services.AddProblemDetails();
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddSqlServerPersistence(builder.Configuration);
+            builder.Services.AddApplicationServices();
             builder.Services.AddOpenApi();
             builder.Services.AddHostedService<ReviewCleanupBackgroundService>();
 

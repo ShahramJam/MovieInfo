@@ -1,5 +1,4 @@
 using MovieInfo.Core.DTOs.Actors;
-using System.Collections.Generic;
 
 namespace MovieInfo.Core.DTOs.Movies;
 

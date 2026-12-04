@@ -1,8 +1,8 @@
-﻿using MovieInfo.Core.DTOs.Mappings;
-using MovieInfo.Core.DTOs.Paging;
+﻿using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.DTOs.Reviews;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Service.Contracts;
+using MovieInfo.Services.Mappings;
 using System;
 using System.Threading;
 using System.Threading.Tasks;

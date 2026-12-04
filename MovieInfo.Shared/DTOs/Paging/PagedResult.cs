@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-
-namespace MovieInfo.Core.DTOs.Paging;
+﻿namespace MovieInfo.Core.DTOs.Paging;
 
 public sealed record PagedResult<T>(
     IReadOnlyList<T> Data,

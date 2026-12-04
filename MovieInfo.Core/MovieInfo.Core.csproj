@@ -16,4 +16,12 @@
     <PackageReference Include="Microsoft.AspNetCore.JsonPatch" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Exceptions\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MovieInfo.Shared\MovieInfo.Shared.csproj" />
+  </ItemGroup>
+
 </Project>

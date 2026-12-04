@@ -4,7 +4,7 @@ using MovieInfo.Core.Models;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace MovieInfo.Core.DTOs.Mappings;
+namespace MovieInfo.Services.Mappings;
 
 public static class MovieActorMappings
 {

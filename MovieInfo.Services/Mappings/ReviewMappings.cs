@@ -1,7 +1,7 @@
 using MovieInfo.Core.DTOs.Reviews;
 using MovieInfo.Core.Models;
 
-namespace MovieInfo.Core.DTOs.Mappings;
+namespace MovieInfo.Services.Mappings;
 
 public static class ReviewMappings
 {

@@ -2,9 +2,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.Mappings;
 using MovieInfo.Core.DTOs.Paging;
-using MovieInfo.Core.Interfaces;
+using MovieInfo.Service.Contracts;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,56 +11,36 @@ namespace MovieInfo.Presentation.Controllers;
 
 [Route("api/actors")]
 [ApiController]
-public class ActorsController(IUnitOfWork unitOfWork) : ControllerBase
+public class ActorsController(IServiceManager services) : ControllerBase
 {
     [HttpGet]
-    public async Task<Ok<PagedResult<ActorResponse>>> GetActors(
-        [FromQuery] PaginationParams pagination,
-        CancellationToken ct = default)
-    {
-        var pagedActors = await unitOfWork.Actors.GetPagedAsync(pagination, ct);
-        return TypedResults.Ok(pagedActors.Map(actor => actor.ToResponse()));
+    public async Task<Ok<PagedResult<ActorResponse>>> GetActors([FromQuery] PaginationParams pagination, CancellationToken ct = default)
+    { 
+        return TypedResults.Ok(await services.Actors.GetActorsAsync(pagination, ct));
     }
 
 
     [HttpGet("{id:int}", Name = nameof(GetActor))]
-    public async Task<Results<Ok<ActorResponse>, NotFound>> GetActor(int id, CancellationToken ct = default)
+    public async Task<Results<Ok<ActorResponse>, NotFound>> GetActor([FromRoute] int id, CancellationToken ct = default)
     {
-        var actor = await unitOfWork.Actors.GetByIdAsync(id, ct);
-
-        return actor is null
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(actor.ToResponse());
+        var actorResponse = await services.Actors.GetActorByIdAsync(id, ct);
+        return actorResponse is null ? TypedResults.NotFound() : TypedResults.Ok(actorResponse);
     }
 
     [HttpPost]
-    public async Task<CreatedAtRoute<ActorResponse>> CreateActor(
-        CreateActorRequest request,
-        CancellationToken ct = default)
+    public async Task<CreatedAtRoute<ActorResponse>> CreateActor([FromBody] CreateActorRequest request, CancellationToken ct = default)
     {
-        var actor = request.ToEntity();
+        var actorResponse = await services.Actors.CreateActorAsync(request, ct);
 
-        unitOfWork.Actors.Add(actor);
-        await unitOfWork.SaveChangesAsync(ct);
-
-        return TypedResults.CreatedAtRoute(actor.ToResponse(), nameof(GetActor), new { id = actor.Id });
+        return TypedResults.CreatedAtRoute(actorResponse, nameof(GetActor), new { id = actorResponse.Id });
     }
 
     [HttpPut("{id:int}")]
-    public async Task<Results<NoContent, NotFound>> UpdateActor(
-        int id,
-        UpdateActorRequest request,
-        CancellationToken ct = default)
+    public async Task<Results<NoContent, NotFound>> UpdateActor([FromRoute] int id, [FromBody] UpdateActorRequest request, CancellationToken ct = default)
     {
-        var actor = await unitOfWork.Actors.FindByIdAsync(id, ct);
-        if (actor is null)
-        {
-            return TypedResults.NotFound();
-        }
+        var updated = await services.Actors.UpdateActorAsync(id, request, ct);
 
-        request.UpdateEntity(actor);
-        await unitOfWork.SaveChangesAsync(ct);
-
-        return TypedResults.NoContent();
+        return updated ? TypedResults.NoContent() : TypedResults.NotFound();
     }
+
 }

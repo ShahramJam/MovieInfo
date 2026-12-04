@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace MovieInfo.Core.DTOs.Reports;
 
 public sealed record GenreTopMoviesResponse(int GenreId, string Genre, List<MovieRatingResponse> Movies);
