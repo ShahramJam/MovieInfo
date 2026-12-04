@@ -8,6 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MovieInfo.Data\MovieInfo.Data.csproj" />
+    <ProjectReference Include="..\MovieInfo.Presentation\MovieInfo.Presentation.csproj" />
+    <ProjectReference Include="..\MovieInfo.Services\MovieInfo.Services.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.*" />
     

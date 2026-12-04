@@ -1,0 +1,75 @@
+﻿using MovieInfo.Core.DTOs.Paging;
+using MovieInfo.Core.DTOs.Reviews;
+using MovieInfo.Core.Interfaces;
+using MovieInfo.Service.Contracts;
+using MovieInfo.Services.Mappings;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace MovieInfo.Services;
+
+public sealed class ReviewService(IUnitOfWork unitOfWork) : IReviewService
+{
+    public async Task<PagedResult<ReviewResponse>?> GetMovieReviewsAsync(
+        int movieId,
+        PaginationParams pagination,
+        CancellationToken ct = default)
+    {
+        var movieExists = await unitOfWork.Movies.ExistsAsync(movieId, ct);
+        if (!movieExists)
+        {
+            return null;
+        }
+
+        var pagedReviews = await unitOfWork.Reviews.GetPagedByMovieIdAsync(movieId, pagination, ct);
+        return pagedReviews.Map(review => review.ToResponse());
+    }
+
+    public async Task<ReviewResponse?> CreateMovieReviewAsync(
+        int movieId,
+        CreateReviewRequest request,
+        CancellationToken ct = default)
+    {
+        var movie = await unitOfWork.Movies.FindByIdAsync(movieId, ct);
+        if (movie is null)
+        {
+            return null;
+        }
+
+        if (await unitOfWork.Reviews.ReviewerExistsAsync(movieId, request.ReviewerName, ct))
+        {
+            throw new InvalidOperationException($"Reviewer '{request.ReviewerName.Trim()}' has already reviewed this movie.");
+        }
+
+        var isOlderThan20Years = (DateTime.UtcNow.Year - movie.Year) > 20;
+        var maxReviews = isOlderThan20Years ? 5 : 10;
+
+        var currentReviewCount = await unitOfWork.Reviews.CountByMovieIdAsync(movieId, ct);
+        if (currentReviewCount >= maxReviews)
+        {
+            throw new ArgumentException(isOlderThan20Years
+                ? "Movies older than 20 years can have at most 5 reviews."
+                : "A movie can have at most 10 reviews.");
+        }
+
+        var review = request.ToEntity(movieId);
+        unitOfWork.Reviews.Add(review);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return review.ToResponse();
+    }
+
+    public async Task<bool> DeleteReviewAsync(int id, CancellationToken ct = default)
+    {
+        var review = await unitOfWork.Reviews.FindByIdAsync(id, ct);
+        if (review is null)
+        {
+            return false;
+        }
+
+        unitOfWork.Reviews.Remove(review);
+        await unitOfWork.SaveChangesAsync(ct);
+        return true;
+    }
+}
