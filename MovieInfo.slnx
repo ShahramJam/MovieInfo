@@ -2,4 +2,7 @@
   <Project Path="MovieInfo.API/MovieInfo.API.csproj" />
   <Project Path="MovieInfo.Core/MovieInfo.Core.csproj" Id="f21cb4bd-061d-47c7-864a-94ba4e14c8a8" />
   <Project Path="MovieInfo.Data/MovieInfo.Data.csproj" Id="08caf953-e52d-45b3-b5bc-0ebbc55f2514" />
+  <Project Path="MovieInfo.Presentation/MovieInfo.Presentation.csproj" Id="32d80f2c-071a-4bdd-9840-5c76b69ec975" />
+  <Project Path="MovieInfo.Service.Contracts/MovieInfo.Service.Contracts.csproj" Id="7c148018-f28b-4940-926e-f033cff81631" />
+  <Project Path="MovieInfo.Services/MovieInfo.Services.csproj" Id="1049d37d-217b-485f-8d9d-fe2b9b253d99" />
 </Solution>

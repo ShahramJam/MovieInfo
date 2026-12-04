@@ -8,7 +8,7 @@ using MovieInfo.Core.Interfaces;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.API.Controllers;
+namespace MovieInfo.Presentation.Controllers;
 
 [Route("api/actors")]
 [ApiController]

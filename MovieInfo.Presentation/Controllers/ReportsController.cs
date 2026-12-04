@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.API.Controllers;
+namespace MovieInfo.Presentation.Controllers;
 
 [Route("api/reports")]
 [ApiController]
