@@ -1,5 +1,4 @@
 using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.MovieDetails;
 using MovieInfo.Core.DTOs.Reviews;
 using System.Collections.Generic;
 

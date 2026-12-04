@@ -69,19 +69,33 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         CreateMovieRequest request,
         CancellationToken ct = default)
     {
-        var (relations, error) = await ResolveRelationsAsync(
+        var (relations, relationError) = await ResolveRelationsAsync(
             request.DirectorId,
             request.CountryId,
             request.GenreIds,
             request.ActorIds ?? [],
             ct);
 
-        if (error is not null)
+        if (relationError is not null)
         {
-            return error;
+            return relationError;
         }
 
-        var movie = request.ToEntity(relations!.Director, relations.Country, relations.Genres, relations.Actors);
+        var ruleError = await ValidateMovieBusinessRulesAsync(
+            request.Title,
+            request.Year,
+            request.MovieDetails?.Budget ?? 0m,
+            relations!.Genres,
+            relations.Actors.Count,
+            excludeMovieId: null,
+            ct);
+
+        if (ruleError is not null)
+        {
+            return ruleError;
+        }
+
+        var movie = request.ToEntity(relations.Director, relations.Country, relations.Genres, relations.Actors);
 
         unitOfWork.Movies.Add(movie);
         await unitOfWork.SaveChangesAsync(ct);
@@ -104,19 +118,33 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
             return TypedResults.NotFound();
         }
 
-        var (relations, error) = await ResolveRelationsAsync(
+        var (relations, relationError) = await ResolveRelationsAsync(
             request.DirectorId,
             request.CountryId,
             request.GenreIds,
             request.ActorIds ?? [],
             ct);
 
-        if (error is not null)
+        if (relationError is not null)
         {
-            return error;
+            return relationError;
         }
 
-        request.UpdateEntity(movie, relations!.Director, relations.Country, relations.Genres, relations.Actors);
+        var ruleError = await ValidateMovieBusinessRulesAsync(
+            request.Title,
+            request.Year,
+            request.MovieDetails?.Budget ?? 0m,
+            relations!.Genres,
+            relations.Actors.Count,
+            excludeMovieId: id,
+            ct);
+
+        if (ruleError is not null)
+        {
+            return ruleError;
+        }
+
+        request.UpdateEntity(movie, relations.Director, relations.Country, relations.Genres, relations.Actors);
 
         await unitOfWork.SaveChangesAsync(ct);
         return TypedResults.NoContent();
@@ -169,13 +197,14 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         Func<Actor, MovieActor> createMovieActor,
         CancellationToken ct)
     {
-        var movieExists = await unitOfWork.Movies.ExistsAsync(movieId, ct);
+        var movie = await unitOfWork.Movies.GetWithGenresAndActorCountAsync(movieId, ct);
         var actor = await unitOfWork.Actors.FindByIdAsync(actorId, ct);
-        if (!movieExists || actor is null)
+        if (movie is null || actor is null)
         {
             return TypedResults.NotFound();
         }
 
+        // Regel 2: Skådespelare får inte tilldelas samma film två gånger
         var associationExists = await unitOfWork.MovieActors.ExistsAsync(movieId, actorId, ct);
         if (associationExists)
         {
@@ -183,6 +212,15 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
                 title: "Duplicate actor association",
                 detail: "This actor is already associated with the movie.",
                 statusCode: StatusCodes.Status409Conflict);
+        }
+
+        // Regel 5: Dokumentär får max ha 10 skådespelare
+        var isDocumentary = movie.Genres.Any(g => g.Name.Equals("Documentary", StringComparison.OrdinalIgnoreCase));
+        if (isDocumentary && movie.MovieActors.Count >= 10)
+        {
+            return BadRequestProblem(
+                "Documentary actor limit exceeded",
+                "A documentary cannot have more than 10 actors.");
         }
 
         var movieActor = createMovieActor(actor);
@@ -193,6 +231,61 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
             movieActor.ToResponse(),
             nameof(GetMovieDetails),
             new { id = movieId });
+    }
+
+    private async Task<ProblemHttpResult?> ValidateMovieBusinessRulesAsync(
+        string title,
+        int year,
+        decimal budget,
+        IReadOnlyCollection<Genre> genres,
+        int actorCount,
+        int? excludeMovieId,
+        CancellationToken ct)
+    {
+        // Regel 6: Det får inte finnas fler än en film med samma namn
+        if (await unitOfWork.Movies.TitleExistsAsync(title, excludeMovieId, ct))
+        {
+            return TypedResults.Problem(
+                title: "Duplicate movie title",
+                detail: $"A movie with the title '{title.Trim()}' already exists.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        // Regel 3: Budget får inte vara negativt
+        if (budget < 0m)
+        {
+            return BadRequestProblem("Invalid budget", "Budget cannot be negative.");
+        }
+
+        // Regel 5: En Dokumentär film får inte ha fler än 10 skådespelare och en budget över en miljon
+        var isDocumentary = genres.Any(g => g.Name.Equals("Documentary", StringComparison.OrdinalIgnoreCase));
+        if (isDocumentary)
+        {
+            if (actorCount > 10)
+            {
+                return BadRequestProblem(
+                    "Documentary actor limit exceeded",
+                    "A documentary cannot have more than 10 actors.");
+            }
+
+            if (budget > 1_000_000m)
+            {
+                return BadRequestProblem(
+                    "Documentary budget limit exceeded",
+                    "A documentary cannot have a budget over 1,000,000.");
+            }
+        }
+
+        // Bonusregel 7: Premiärår får inte ligga mer än 1 år i framtiden
+        var maxAllowedYear = DateTime.UtcNow.Year + 1;
+        if (year < 1888 || year > maxAllowedYear)
+        {
+            return BadRequestProblem(
+                "Invalid release year",
+                $"Release year must be between 1888 and {maxAllowedYear}.");
+        }
+
+        return null;
     }
 
     private async Task<(MovieRelations? Relations, ProblemHttpResult? Error)> ResolveRelationsAsync(
@@ -219,6 +312,7 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         {
             return (null, BadRequestProblem("Invalid genre", "At least one genre must be specified."));
         }
+
         var genres = await unitOfWork.Genres.GetByIdsAsync(uniqueGenreIds, ct);
         if (genres.Count != uniqueGenreIds.Length)
         {

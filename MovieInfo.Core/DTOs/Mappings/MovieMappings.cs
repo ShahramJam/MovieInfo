@@ -1,5 +1,4 @@
 using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.MovieDetails;
 using MovieInfo.Core.DTOs.Movies;
 using MovieInfo.Core.DTOs.Reviews;
 using MovieInfo.Core.Models;
@@ -27,7 +26,7 @@ public static class MovieMappings
                     .OrderBy(movieActor => movieActor.Actor.Name)
                     .Select(movieActor => movieActor.ToResponse())
                     .ToList()
-                : new List<ActorResponse>());
+                : []);
     }
 
     public static IQueryable<MovieDetailResponse> SelectDetailResponse(this IQueryable<Movie> movies)
@@ -87,6 +86,15 @@ public static class MovieMappings
             CountryId = country.Id,
             Country = country,
             Genres = genres.ToList(),
+            MovieDetails = request.MovieDetails is null
+    ? null
+    : new MovieDetails
+    {
+        Synopsis = request.MovieDetails.Synopsis,
+        Language = request.MovieDetails.Language,
+        Budget = (decimal)request.MovieDetails.Budget
+    },
+
             MovieActors = actors.Select(actor => actor.ToMovieActor()).ToList()
         };
     }
@@ -112,7 +120,13 @@ public static class MovieMappings
         {
             movie.Genres.Add(genre);
         }
-
+        if (request.MovieDetails is not null)
+        {
+            movie.MovieDetails ??= new MovieDetails();
+            movie.MovieDetails.Synopsis = request.MovieDetails.Synopsis;
+            movie.MovieDetails.Language = request.MovieDetails.Language;
+            movie.MovieDetails.Budget = (decimal)request.MovieDetails.Budget;
+        }
         movie.SyncActors(actors);
     }
 }

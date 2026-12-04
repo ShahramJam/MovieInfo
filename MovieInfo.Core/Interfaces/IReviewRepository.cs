@@ -13,4 +13,6 @@ public interface IReviewRepository
     Task<Review?> FindByIdAsync(int id, CancellationToken ct = default);
     void Add(Review review);
     void Remove(Review review);
+    Task<int> CountByMovieIdAsync(int movieId, CancellationToken ct = default);
+    Task<bool> ReviewerExistsAsync(int movieId, string reviewerName, CancellationToken ct = default);
 }

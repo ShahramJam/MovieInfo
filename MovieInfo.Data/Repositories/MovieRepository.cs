@@ -113,5 +113,23 @@ public sealed class MovieRepository(MovieInfoDbContext context) : IMovieReposito
         context.Movies.Remove(movie);
     }
 
+    public Task<bool> TitleExistsAsync(string title, int? excludeMovieId = null, CancellationToken ct = default)
+    {
+        var normalizedTitle = title.Trim();
 
+        return context.Movies.AnyAsync(
+            m => m.Title == normalizedTitle
+                 && (!excludeMovieId.HasValue || m.Id != excludeMovieId.Value),
+            ct);
+    }
+
+    public Task<Movie?> GetWithGenresAndActorCountAsync(int id, CancellationToken ct = default)
+    {
+        return context.Movies
+            .AsNoTracking()
+            .Include(m => m.Genres)
+            .Include(m => m.MovieActors)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(m => m.Id == id, ct);
+    }
 }
