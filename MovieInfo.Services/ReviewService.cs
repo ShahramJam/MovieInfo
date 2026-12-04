@@ -1,8 +1,9 @@
-﻿using MovieInfo.Core.DTOs.Paging;
-using MovieInfo.Core.DTOs.Reviews;
+﻿using MovieInfo.Core.Exceptions;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Service.Contracts;
 using MovieInfo.Services.Mappings;
+using MovieInfo.Shared.DTOs.Paging;
+using MovieInfo.Shared.DTOs.Reviews;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,35 +12,31 @@ namespace MovieInfo.Services;
 
 public sealed class ReviewService(IUnitOfWork unitOfWork) : IReviewService
 {
-    public async Task<PagedResult<ReviewResponse>?> GetMovieReviewsAsync(
+    public async Task<PagedResult<ReviewResponse>> GetMovieReviewsAsync(
         int movieId,
         PaginationParams pagination,
         CancellationToken ct = default)
     {
-        var movieExists = await unitOfWork.Movies.ExistsAsync(movieId, ct);
-        if (!movieExists)
+        if (!await unitOfWork.Movies.ExistsAsync(movieId, ct))
         {
-            return null;
+            throw new NotFoundException($"Movie with ID {movieId} was not found.");
         }
 
         var pagedReviews = await unitOfWork.Reviews.GetPagedByMovieIdAsync(movieId, pagination, ct);
         return pagedReviews.Map(review => review.ToResponse());
     }
 
-    public async Task<ReviewResponse?> CreateMovieReviewAsync(
+    public async Task<ReviewResponse> CreateMovieReviewAsync(
         int movieId,
         CreateReviewRequest request,
         CancellationToken ct = default)
     {
-        var movie = await unitOfWork.Movies.FindByIdAsync(movieId, ct);
-        if (movie is null)
-        {
-            return null;
-        }
+        var movie = await unitOfWork.Movies.FindByIdAsync(movieId, ct)
+            ?? throw new NotFoundException($"Movie with ID {movieId} was not found.");
 
         if (await unitOfWork.Reviews.ReviewerExistsAsync(movieId, request.ReviewerName, ct))
         {
-            throw new InvalidOperationException($"Reviewer '{request.ReviewerName.Trim()}' has already reviewed this movie.");
+            throw new ConflictException($"Reviewer '{request.ReviewerName.Trim()}' has already reviewed this movie.");
         }
 
         var isOlderThan20Years = (DateTime.UtcNow.Year - movie.Year) > 20;
@@ -48,7 +45,7 @@ public sealed class ReviewService(IUnitOfWork unitOfWork) : IReviewService
         var currentReviewCount = await unitOfWork.Reviews.CountByMovieIdAsync(movieId, ct);
         if (currentReviewCount >= maxReviews)
         {
-            throw new ArgumentException(isOlderThan20Years
+            throw new BadRequestException(isOlderThan20Years
                 ? "Movies older than 20 years can have at most 5 reviews."
                 : "A movie can have at most 10 reviews.");
         }
@@ -60,16 +57,12 @@ public sealed class ReviewService(IUnitOfWork unitOfWork) : IReviewService
         return review.ToResponse();
     }
 
-    public async Task<bool> DeleteReviewAsync(int id, CancellationToken ct = default)
+    public async Task DeleteReviewAsync(int id, CancellationToken ct = default)
     {
-        var review = await unitOfWork.Reviews.FindByIdAsync(id, ct);
-        if (review is null)
-        {
-            return false;
-        }
+        var review = await unitOfWork.Reviews.FindByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Review with ID {id} was not found.");
 
         unitOfWork.Reviews.Remove(review);
         await unitOfWork.SaveChangesAsync(ct);
-        return true;
     }
 }

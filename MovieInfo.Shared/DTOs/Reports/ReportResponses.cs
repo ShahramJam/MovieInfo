@@ -1,4 +1,4 @@
-namespace MovieInfo.Core.DTOs.Reports;
+namespace MovieInfo.Shared.DTOs.Reports;
 
 public sealed record GenreTopMoviesResponse(int GenreId, string Genre, List<MovieRatingResponse> Movies);
 

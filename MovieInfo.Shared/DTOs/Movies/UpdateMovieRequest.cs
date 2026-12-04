@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace MovieInfo.Core.DTOs.Movies;
+namespace MovieInfo.Shared.DTOs.Movies;
 
 public record UpdateMovieRequest(
     [Required, StringLength(200, MinimumLength = 1)] string Title,

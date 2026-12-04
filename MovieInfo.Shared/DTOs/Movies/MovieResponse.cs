@@ -1,6 +1,6 @@
-using MovieInfo.Core.DTOs.Actors;
+using MovieInfo.Shared.DTOs.Actors;
 
-namespace MovieInfo.Core.DTOs.Movies;
+namespace MovieInfo.Shared.DTOs.Movies;
 
 public record MovieResponse(
     int Id,

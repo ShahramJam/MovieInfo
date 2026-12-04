@@ -1,12 +1,13 @@
 ﻿using Microsoft.AspNetCore.JsonPatch;
-using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.MovieActors;
-using MovieInfo.Core.DTOs.Movies;
-using MovieInfo.Core.DTOs.Paging;
+using MovieInfo.Core.Exceptions;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using MovieInfo.Service.Contracts;
 using MovieInfo.Services.Mappings;
+using MovieInfo.Shared.DTOs.Actors;
+using MovieInfo.Shared.DTOs.MovieActors;
+using MovieInfo.Shared.DTOs.Movies;
+using MovieInfo.Shared.DTOs.Paging;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -32,14 +33,17 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         return pagedMovies.Map(movie => movie.ToResponse(queryParams.WithActors));
     }
 
-    public async Task<MovieResponse?> GetMovieByIdAsync(int id, bool withActors, CancellationToken ct = default)
+    public async Task<MovieResponse> GetMovieByIdAsync(int id, bool withActors, CancellationToken ct = default)
     {
-        var movie = await unitOfWork.Movies.GetByIdAsync(id, withActors, ct);
-        return movie?.ToResponse(withActors);
+        var movie = await unitOfWork.Movies.GetByIdAsync(id, withActors, ct)
+            ?? throw new NotFoundException($"Movie with ID {id} was not found.");
+
+        return movie.ToResponse(withActors);
     }
 
-    public Task<MovieDetailResponse?> GetMovieDetailsByIdAsync(int id, CancellationToken ct = default) =>
-        unitOfWork.Movies.GetDetailsByIdAsync(id, ct);
+    public async Task<MovieDetailResponse> GetMovieDetailsByIdAsync(int id, CancellationToken ct = default) =>
+        await unitOfWork.Movies.GetDetailsByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Movie with ID {id} was not found.");
 
     public async Task<MovieResponse> CreateMovieAsync(CreateMovieRequest request, CancellationToken ct = default)
     {
@@ -67,13 +71,10 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         return movie.ToResponse(includeActors: true);
     }
 
-    public async Task<bool> UpdateMovieAsync(int id, UpdateMovieRequest request, CancellationToken ct = default)
+    public async Task UpdateMovieAsync(int id, UpdateMovieRequest request, CancellationToken ct = default)
     {
-        var movie = await unitOfWork.Movies.GetForUpdateAsync(id, ct);
-        if (movie is null)
-        {
-            return false;
-        }
+        var movie = await unitOfWork.Movies.GetForUpdateAsync(id, ct)
+            ?? throw new NotFoundException($"Movie with ID {id} was not found.");
 
         var relations = await ResolveRelationsAsync(
             request.DirectorId,
@@ -94,21 +95,20 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         request.UpdateEntity(movie, relations.Director, relations.Country, relations.Genres, relations.Actors);
 
         await unitOfWork.SaveChangesAsync(ct);
-        return true;
     }
 
-    public async Task<bool> PatchMovieAsync(
+    public async Task PatchMovieAsync(
         int id,
         JsonPatchDocument<PatchMovieDto> patchDoc,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(patchDoc);
-
-        var movie = await unitOfWork.Movies.GetForUpdateAsync(id, ct);
-        if (movie is null)
+        if (patchDoc is null)
         {
-            return false;
+            throw new BadRequestException("Patch document cannot be null.");
         }
+
+        var movie = await unitOfWork.Movies.GetForUpdateAsync(id, ct)
+            ?? throw new NotFoundException($"Movie with ID {id} was not found.");
 
         var dtoToPatch = new PatchMovieDto
         {
@@ -127,13 +127,13 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         patchDoc.ApplyTo(dtoToPatch, error => patchErrors.Add(error.ErrorMessage));
         if (patchErrors.Count > 0)
         {
-            throw new ArgumentException(string.Join(" ", patchErrors));
+            throw new BadRequestException(string.Join(" ", patchErrors));
         }
 
         var validationResults = new List<ValidationResult>();
         if (!Validator.TryValidateObject(dtoToPatch, new ValidationContext(dtoToPatch), validationResults, validateAllProperties: true))
         {
-            throw new ArgumentException(string.Join(" ", validationResults.Select(r => r.ErrorMessage)));
+            throw new BadRequestException(string.Join(" ", validationResults.Select(r => r.ErrorMessage)));
         }
 
         await ValidateMovieBusinessRulesAsync(
@@ -155,57 +155,51 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         movie.MovieDetails.Budget = dtoToPatch.MovieDetails.Budget;
 
         await unitOfWork.SaveChangesAsync(ct);
-        return true;
     }
 
-    public async Task<bool> DeleteMovieAsync(int id, CancellationToken ct = default)
+    public async Task DeleteMovieAsync(int id, CancellationToken ct = default)
     {
-        var movie = await unitOfWork.Movies.FindByIdAsync(id, ct);
-        if (movie is null)
-        {
-            return false;
-        }
+        var movie = await unitOfWork.Movies.FindByIdAsync(id, ct)
+            ?? throw new NotFoundException($"Movie with ID {id} was not found.");
 
         unitOfWork.Movies.Remove(movie);
         await unitOfWork.SaveChangesAsync(ct);
-        return true;
     }
 
-    public Task<ActorResponse?> AddActorToMovieAsync(
+    public Task<ActorResponse> AddActorToMovieAsync(
         int movieId,
         AddMovieActorRequest request,
         CancellationToken ct = default) =>
         AddActorCoreAsync(movieId, request.ActorId, actor => request.ToEntity(movieId, actor), ct);
 
-    public Task<ActorResponse?> AddActorRoleToMovieAsync(
+    public Task<ActorResponse> AddActorRoleToMovieAsync(
         int movieId,
         int actorId,
         AddMovieActorRoleRequest request,
         CancellationToken ct = default) =>
         AddActorCoreAsync(movieId, actorId, actor => request.ToEntity(movieId, actor), ct);
 
-    private async Task<ActorResponse?> AddActorCoreAsync(
+    private async Task<ActorResponse> AddActorCoreAsync(
         int movieId,
         int actorId,
         Func<Actor, MovieActor> createMovieActor,
         CancellationToken ct)
     {
-        var movie = await unitOfWork.Movies.GetWithGenresAndActorCountAsync(movieId, ct);
-        var actor = await unitOfWork.Actors.FindByIdAsync(actorId, ct);
-        if (movie is null || actor is null)
-        {
-            return null;
-        }
+        var movie = await unitOfWork.Movies.GetWithGenresAndActorCountAsync(movieId, ct)
+            ?? throw new NotFoundException($"Movie with ID {movieId} was not found.");
+
+        var actor = await unitOfWork.Actors.FindByIdAsync(actorId, ct)
+            ?? throw new NotFoundException($"Actor with ID {actorId} was not found.");
 
         if (await unitOfWork.MovieActors.ExistsAsync(movieId, actorId, ct))
         {
-            throw new InvalidOperationException("This actor is already associated with the movie.");
+            throw new ConflictException("This actor is already associated with the movie.");
         }
 
         var isDocumentary = movie.Genres.Any(g => g.Name.Equals("Documentary", StringComparison.OrdinalIgnoreCase));
         if (isDocumentary && movie.MovieActors.Count >= 10)
         {
-            throw new ArgumentException("A documentary cannot have more than 10 actors.");
+            throw new BadRequestException("A documentary cannot have more than 10 actors.");
         }
 
         var movieActor = createMovieActor(actor);
@@ -226,12 +220,12 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
     {
         if (await unitOfWork.Movies.TitleExistsAsync(title, excludeMovieId, ct))
         {
-            throw new InvalidOperationException($"A movie with the title '{title.Trim()}' already exists.");
+            throw new ConflictException($"A movie with the title '{title.Trim()}' already exists.");
         }
 
         if (budget < 0m)
         {
-            throw new ArgumentException("Budget cannot be negative.");
+            throw new BadRequestException("Budget cannot be negative.");
         }
 
         var isDocumentary = genres.Any(g => g.Name.Equals("Documentary", StringComparison.OrdinalIgnoreCase));
@@ -239,19 +233,19 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         {
             if (actorCount > 10)
             {
-                throw new ArgumentException("A documentary cannot have more than 10 actors.");
+                throw new BadRequestException("A documentary cannot have more than 10 actors.");
             }
 
             if (budget > 1_000_000m)
             {
-                throw new ArgumentException("A documentary cannot have a budget over 1,000,000.");
+                throw new BadRequestException("A documentary cannot have a budget over 1,000,000.");
             }
         }
 
         var maxAllowedYear = DateTime.UtcNow.Year + 1;
         if (year < 1888 || year > maxAllowedYear)
         {
-            throw new ArgumentException($"Release year must be between 1888 and {maxAllowedYear}.");
+            throw new BadRequestException($"Release year must be between 1888 and {maxAllowedYear}.");
         }
     }
 
@@ -263,30 +257,31 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         CancellationToken ct)
     {
         var director = await unitOfWork.Directors.FindByIdAsync(directorId, ct)
-            ?? throw new ArgumentException($"Director with ID {directorId} does not exist.");
+            ?? throw new BadRequestException($"Director with ID {directorId} does not exist.");
 
         var country = await unitOfWork.Countries.FindByIdAsync(countryId, ct)
-            ?? throw new ArgumentException($"Country with ID {countryId} does not exist.");
+            ?? throw new BadRequestException($"Country with ID {countryId} does not exist.");
 
         var uniqueGenreIds = genreIds.Distinct().ToArray();
         if (uniqueGenreIds.Length == 0)
         {
-            throw new ArgumentException("At least one genre must be specified.");
+            throw new BadRequestException("At least one genre must be specified.");
         }
 
         var genres = await unitOfWork.Genres.GetByIdsAsync(uniqueGenreIds, ct);
         if (genres.Count != uniqueGenreIds.Length)
         {
-            throw new ArgumentException("One or more genre IDs do not exist.");
+            throw new BadRequestException("One or more genre IDs do not exist.");
         }
 
         var uniqueActorIds = actorIds.Distinct().ToArray();
         var actors = await unitOfWork.Actors.GetByIdsAsync(uniqueActorIds, ct);
         if (actors.Count != uniqueActorIds.Length)
         {
-            throw new ArgumentException("One or more actor IDs do not exist.");
+            throw new BadRequestException("One or more actor IDs do not exist.");
         }
 
         return new MovieRelations(director, country, genres, actors);
     }
 }
+

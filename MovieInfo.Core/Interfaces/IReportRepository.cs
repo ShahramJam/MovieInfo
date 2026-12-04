@@ -1,5 +1,5 @@
-using MovieInfo.Core.DTOs.Paging;
-using MovieInfo.Core.DTOs.Reports;
+using MovieInfo.Shared.DTOs.Paging;
+using MovieInfo.Shared.DTOs.Reports;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;

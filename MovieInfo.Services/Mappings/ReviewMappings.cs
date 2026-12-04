@@ -1,5 +1,5 @@
-using MovieInfo.Core.DTOs.Reviews;
 using MovieInfo.Core.Models;
+using MovieInfo.Shared.DTOs.Reviews;
 
 namespace MovieInfo.Services.Mappings;
 

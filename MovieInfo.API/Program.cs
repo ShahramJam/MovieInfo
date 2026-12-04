@@ -19,9 +19,10 @@ namespace MovieInfo.API
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
-
+             
             builder.Services.AddControllers(options =>
             {
+                options.ReturnHttpNotAcceptable = true;
                 options.InputFormatters.Insert(0, GetJsonPatchInputFormatter());
             })
                 .AddApplicationPart(typeof(MoviesController).Assembly);

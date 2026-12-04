@@ -1,6 +1,6 @@
-using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.MovieActors;
 using MovieInfo.Core.Models;
+using MovieInfo.Shared.DTOs.Actors;
+using MovieInfo.Shared.DTOs.MovieActors;
 using System.Collections.Generic;
 using System.Linq;
 

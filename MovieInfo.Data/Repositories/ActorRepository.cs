@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using MovieInfo.Core.DTOs.Paging;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using MovieInfo.Data.Context;
 using MovieInfo.Data.Extensions;
+using MovieInfo.Shared.DTOs.Paging;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
