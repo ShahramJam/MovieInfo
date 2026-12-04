@@ -1,23 +1,23 @@
 # MovieInfo API
 
-MovieInfo is a RESTful ASP.NET Core Web API for managing movies and related information. It follows a Clean Architecture-inspired three-project structure and provides CRUD operations, JSON Patch support, pagination, filtering, review management, reports, automatic database seeding, and EF Core migrations.
+MovieInfo is a RESTful ASP.NET Core Web API for managing movies, actors, reviews, and movie data. The solution is organized around Clean Architecture principles with separate API, application, domain, infrastructure, presentation, contract, and shared projects.
 
 **Repository:** [ShahramJam/MovieInfo](https://github.com/ShahramJam/MovieInfo)
 
 ## Features
 
 - CRUD operations for movies and actors
-- Movie details, directors, countries, genres, actor associations, and roles
+- Movie details, directors, countries, genres, cast associations, and roles
 - Paginated movie, actor, and review listings
 - Filtering movies by genre, year, and actor
 - Review creation, listing, and deletion
 - Movie reports and aggregate statistics
-- JSON Patch support for partially updating movies
+- JSON Patch support for partial movie updates
 - Data validation and RFC 9457-style problem responses
 - Global exception handling
 - SQL Server persistence through Entity Framework Core
-- Automatic development-environment database seeding
-- Background cleanup of excessive reviews for older movies
+- Development database seeding
+- Background cleanup for excessive reviews
 - OpenAPI documentation and Scalar API reference in Development
 
 ## Technology Stack
@@ -26,32 +26,48 @@ MovieInfo is a RESTful ASP.NET Core Web API for managing movies and related info
 - ASP.NET Core Web API
 - Entity Framework Core 10
 - SQL Server
-- Microsoft.AspNetCore.Mvc.NewtonsoftJson
+- Newtonsoft JSON / JSON Patch
 - ASP.NET Core OpenAPI
 - Scalar API reference
 
 ## Architecture
 
-The solution is divided into three projects:
+The solution contains the following projects:
 
 ```text
 MovieInfo.slnx
-├── MovieInfo.API       # HTTP/API layer: controllers, startup, middleware, hosted services
-├── MovieInfo.Core      # Domain and application contracts: entities, DTOs, mappings, interfaces
-└── MovieInfo.Data      # Persistence: DbContext, EF configurations, repositories, migrations, seeding
+├── MovieInfo.API               # Composition root and HTTP configuration
+├── MovieInfo.Core              # Domain models and core interfaces
+├── MovieInfo.Data              # EF Core context, repositories, migrations, and seeding
+├── MovieInfo.Service.Contracts # Service interfaces and contracts
+├── MovieInfo.Services          # Application/service implementations
+├── MovieInfo.Shared            # Shared models and utilities
+└── MovieInfo.Presentation      # API presentation and endpoint components
 ```
 
 ### Dependency flow
 
 ```text
-MovieInfo.API -> MovieInfo.Data -> MovieInfo.Core
+MovieInfo.Presentation / MovieInfo.API
+                    ↓
+          MovieInfo.Services
+                    ↓
+     MovieInfo.Service.Contracts
+                    ↓
+         MovieInfo.Core / Shared
+                    ↓
+           MovieInfo.Data
 ```
 
-- **API** exposes HTTP endpoints and configures dependency injection.
-- **Core** contains domain models and repository contracts shared across layers.
-- **Data** implements repository interfaces and configures the database through EF Core.
+- **API** hosts the application and configures dependency injection, middleware, and startup behavior.
+- **Presentation** contains HTTP-facing controllers or endpoint-related components.
+- **Services** implements application use cases and orchestrates domain operations.
+- **Service.Contracts** defines service abstractions.
+- **Core** contains domain entities and repository or application contracts.
+- **Shared** provides reusable models and support types.
+- **Data** implements persistence through Entity Framework Core and repositories.
 
-### Main domain models
+## Main Domain Models
 
 - `Movie`
 - `MovieDetails`
@@ -62,16 +78,15 @@ MovieInfo.API -> MovieInfo.Data -> MovieInfo.Core
 - `Genre`
 - `Review`
 
-`MovieActor` represents the many-to-many relationship between movies and actors and stores the actor's role in the movie.
+`MovieActor` represents a movie–actor association and stores the actor's role in the movie.
 
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - Microsoft SQL Server or SQL Server LocalDB
-- Optional: SQL Server Management Studio or Azure Data Studio
 - Optional: Visual Studio 2022/2026 or Visual Studio Code
 
-The default connection uses Windows authentication and expects a local SQL Server instance:
+The default development connection uses Windows authentication:
 
 ```json
 {
@@ -92,13 +107,7 @@ cd MovieInfo
 
 ### 2. Configure SQL Server
 
-Update `MovieInfo.API/appsettings.json` or provide a different connection string through user secrets, environment variables, or `appsettings.Development.json`.
-
-Example user-secret key:
-
-```text
-ConnectionStrings:MovieInfoDb
-```
+Update `MovieInfo.API/appsettings.json`, or provide a connection string through user secrets or environment variables.
 
 Using .NET user secrets:
 
@@ -116,7 +125,7 @@ dotnet restore MovieInfo.slnx
 
 ### 4. Apply migrations
 
-Install the EF Core CLI tool if it is not already available:
+Install the EF Core CLI tool if needed:
 
 ```bash
 dotnet tool install --global dotnet-ef
@@ -128,60 +137,39 @@ Update the database:
 dotnet ef database update --project MovieInfo.Data --startup-project MovieInfo.API
 ```
 
-The database is also configured with EF Core seeding support.
-
 ### 5. Run the API
 
 ```bash
 dotnet run --project MovieInfo.API
 ```
 
-Default Development URLs:
-
-- HTTP: `http://localhost:5262`
-- HTTPS: `https://localhost:7122`
-
-In the Development environment, the application also exposes:
+Development documentation routes are typically:
 
 - OpenAPI JSON: `https://localhost:7122/openapi/v1.json`
 - Scalar UI: `https://localhost:7122/scalar/v1`
 
-The exact Scalar/OpenAPI routes may depend on the ASP.NET Core package version.
-
-## Database Seeding
-
-When the API starts in Development mode, the database seeding process runs. If no movies exist, the seeder creates:
-
-- Genre, director, and country reference data
-- A catalog of actors
-- A collection of sample movies
-- Movie details and cast associations
-- Initial reviews
-
-Seeding does not replace existing data. It only creates the seed data set when the `Movie` table is empty.
+The exact ports are defined by the launch profile in `MovieInfo.API/Properties/launchSettings.json`.
 
 ## API Overview
 
-All resource endpoints use JSON request and response bodies. Cancellation is supported by the server-side operations.
+All resource endpoints use JSON request and response bodies.
 
 ### Pagination
 
-The following paginated endpoints accept these query parameters:
+Paginated endpoints accept:
 
 ```text
 page=1
 pageSize=10
 ```
 
-Defaults:
+Default normalization behavior:
 
-- `page`: `1`
-- `pageSize`: `10`
-- Maximum `pageSize`: `100`
-- Invalid pages are normalized to `1`
-- Invalid page sizes use `10`, except values over `100`, which use `100`
+- `page` defaults to `1`
+- `pageSize` defaults to `10`
+- Maximum `pageSize` is `100`
 
-Paginated responses contain:
+A paginated response has this shape:
 
 ```json
 {
@@ -201,32 +189,23 @@ Base route: `/api/movies`
 
 | Method | Route | Description |
 |---|---|---|
-| `GET` | `/api/movies` | Get a paginated, filterable list of movies |
+| `GET` | `/api/movies` | Get a paginated, filterable movie list |
 | `GET` | `/api/movies/{id}` | Get one movie |
 | `GET` | `/api/movies/{id}/details` | Get detailed movie information |
 | `POST` | `/api/movies` | Create a movie |
 | `PUT` | `/api/movies/{id}` | Replace a movie and its associations |
-| `PATCH` | `/api/movies/{id}` | Partially update movie title, year, duration, and details |
+| `PATCH` | `/api/movies/{id}` | Partially update a movie |
 | `DELETE` | `/api/movies/{id}` | Delete a movie |
 | `POST` | `/api/movies/{movieId}/actors` | Add an actor to a movie |
 | `POST` | `/api/movies/{movieId}/actors/{actorId}` | Add an actor with a role |
 
-### List and filter movies
+### Filter movies
 
 ```http
 GET /api/movies?page=1&pageSize=10&genre=Drama&year=1994&actor=Tim%20Robbins&withActors=true
 ```
 
-Supported query parameters:
-
-| Parameter | Type | Description |
-|---|---|---|
-| `page` | integer | Page number |
-| `pageSize` | integer | Number of items per page |
-| `genre` | string | Filter by genre name |
-| `year` | integer | Filter by release year |
-| `actor` | string | Filter by actor name |
-| `withActors` | boolean | Include actor associations and roles |
+Supported query parameters: `page`, `pageSize`, `genre`, `year`, `actor`, and `withActors`.
 
 ### Create a movie
 
@@ -250,11 +229,7 @@ Content-Type: application/json
 }
 ```
 
-A request is rejected when it refers to a missing director, country, genre, or actor.
-
 ### JSON Patch
-
-Movie fields can be updated using JSON Patch operations:
 
 ```http
 PATCH /api/movies/1
@@ -268,30 +243,6 @@ Content-Type: application/json-patch+json
 ]
 ```
 
-### Add an actor
-
-Without a role:
-
-```http
-POST /api/movies/1/actors
-Content-Type: application/json
-
-{
-  "actorId": 3
-}
-```
-
-With a role:
-
-```http
-POST /api/movies/1/actors/3
-Content-Type: application/json
-
-{
-  "role": "The Character"
-}
-```
-
 ## Actors
 
 Base route: `/api/actors`
@@ -303,26 +254,15 @@ Base route: `/api/actors`
 | `POST` | `/api/actors` | Create an actor |
 | `PUT` | `/api/actors/{id}` | Update an actor |
 
-Example create request:
-
-```json
-{
-  "name": "Example Actor",
-  "birthYear": 1990
-}
-```
-
 ## Reviews
-
-Base route: `/api` for movie reviews and `/api/reviews` for deletion
 
 | Method | Route | Description |
 |---|---|---|
-| `GET` | `/api/movies/{movieId}/reviews?page=1&pageSize=10` | Get paginated reviews for a movie |
+| `GET` | `/api/movies/{movieId}/reviews?page=1&pageSize=10` | Get paginated movie reviews |
 | `POST` | `/api/movies/{movieId}/reviews` | Create a review |
 | `DELETE` | `/api/reviews/{id}` | Delete a review |
 
-Create a review:
+Example:
 
 ```http
 POST /api/movies/1/reviews
@@ -335,16 +275,14 @@ Content-Type: application/json
 }
 ```
 
-Review validation:
+Review validation includes:
 
 - Reviewer name: 1–100 characters
 - Comment: 1–2,000 characters
 - Rating: 1–5
-- A reviewer cannot review the same movie more than once
-- A movie has a maximum of 10 reviews
-- Movies older than 20 years have a maximum of 5 reviews
-
-A background service runs immediately on startup and every 10 minutes thereafter. It removes the oldest excess reviews from movies older than 20 years while retaining the five highest-ID/newest reviews.
+- One review per reviewer per movie
+- Maximum 10 reviews per movie
+- Maximum 5 reviews for movies older than 20 years
 
 ## Reports
 
@@ -353,28 +291,22 @@ Base route: `/api/reports`
 | Method | Route | Description |
 |---|---|---|
 | `GET` | `/api/reports/movies/top5pergenre` | Top five rated movies per genre |
-| `GET` | `/api/reports/movies/average-ratings?page=1&pageSize=10` | Average rating and review count per genre |
+| `GET` | `/api/reports/movies/average-ratings?page=1&pageSize=10` | Average ratings and review counts |
 | `GET` | `/api/reports/actors/most-active` | Actors ordered by number of movies |
 | `GET` | `/api/reports/movies/longest-per-country?page=1&pageSize=10` | Longest movie in each country |
 | `GET` | `/api/reports/movies/with-most-reviews` | Movies ordered by review count |
-| `GET` | `/api/reports/genres/popular?page=1&pageSize=10` | Genres ordered by number of movies |
+| `GET` | `/api/reports/genres/popular?page=1&pageSize=10` | Genres ordered by movie count |
 
 ## Business Rules
-
-The API currently enforces these rules:
 
 1. A movie is limited to 10 reviews.
 2. An actor cannot be associated with the same movie more than once.
 3. Movie budgets cannot be negative.
 4. Movies older than 20 years are limited to 5 reviews.
-5. A Documentary:
-   - Cannot have more than 10 actors.
-   - Cannot have a budget greater than 1,000,000.
+5. Documentaries cannot have more than 10 actors or a budget greater than 1,000,000.
 6. Movie titles must be unique.
 7. Release year must be at least 1888 and no more than one year in the future.
-8. The same reviewer cannot submit two reviews for the same movie.
-
-Additional request validation is applied through data annotations, including required fields, string lengths, numeric ranges, and genre list length.
+8. The same reviewer cannot review the same movie twice.
 
 ## HTTP Status Codes
 
@@ -384,91 +316,32 @@ Additional request validation is applied through data annotations, including req
 | `201 Created` | Resource created successfully |
 | `204 No Content` | Successful update or delete |
 | `400 Bad Request` | Invalid or rule-breaking request |
-| `404 Not Found` | Requested resource does not exist |
-| `409 Conflict` | Duplicate title, actor association, or review |
+| `404 Not Found` | Resource does not exist |
+| `409 Conflict` | Duplicate title, association, or review |
 | `500 Internal Server Error` | Unexpected server-side exception |
 
-Successful creation responses include route information for retrieving the new resource.
-
-The API uses ASP.NET Core `ProblemDetails` for many validation, conflict, and error responses. A global exception handler converts other exceptions to problem responses:
-
-- `ArgumentException` / malformed request: `400`
-- `KeyNotFoundException`: `404`
-- `UnauthorizedAccessException`: `401`
-- Other exceptions: `500`
-
-## Project Structure
-
-```text
-.
-├── MovieInfo.API/
-│   ├── Controllers/
-│   ├── Extensions/DI/
-│   ├── Infrastructure/
-│   ├── Properties/
-│   ├── appsettings.json
-│   └── Program.cs
-├── MovieInfo.Core/
-│   ├── DTOs/
-│   ├── Interfaces/
-│   └── Models/
-├── MovieInfo.Data/
-│   ├── Configurations/
-│   ├── Context/
-│   ├── Migrations/
-│   ├── Repositories/
-│   └── Seed/
-├── MovieInfo.slnx
-└── README.md
-```
+The API uses ASP.NET Core `ProblemDetails` and a global exception handler for validation, conflict, and error responses.
 
 ## Development Commands
 
-Restore packages:
-
 ```bash
 dotnet restore
-```
-
-Build:
-
-```bash
 dotnet build MovieInfo.slnx
-```
-
-Run:
-
-```bash
 dotnet run --project MovieInfo.API
-```
-
-Add a migration:
-
-```bash
 dotnet ef migrations add MigrationName --project MovieInfo.Data --startup-project MovieInfo.API
-```
-
-Update the database:
-
-```bash
 dotnet ef database update --project MovieInfo.Data --startup-project MovieInfo.API
-```
-
-Remove the latest unapplied migration:
-
-```bash
 dotnet ef migrations remove --project MovieInfo.Data --startup-project MovieInfo.API
 ```
 
 ## Security and Production Notes
 
-- The project currently does not configure authentication or authorization policies. `UseAuthentication` and `UseAuthorization` are registered, but no authentication scheme or protected endpoint policy is configured.
+- Authentication and authorization are not configured for protected endpoints.
 - Do not commit real SQL Server credentials or connection strings.
 - Supply production secrets through environment variables or a secret manager.
-- Restrict CORS if a browser client is added; CORS is not configured in the current startup.
-- Replace the trusted-development SQL Server configuration before deploying to a production environment.
+- Restrict CORS if a browser client is added.
+- Replace trusted-development SQL Server configuration before deployment.
 - HTTPS redirection is enabled.
 
 ## License
 
-No license file is currently included in this repository. If the project is intended for reuse or distribution, add an appropriate license file and update this section.
+No license file is currently included. Add an appropriate license if the project will be reused or distributed.
