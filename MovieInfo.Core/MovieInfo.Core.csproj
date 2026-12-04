@@ -12,4 +12,8 @@
     <None Remove="DomainContracts\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.JsonPatch" Version="10.0.15" />
+  </ItemGroup>
+
 </Project>

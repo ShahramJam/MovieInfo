@@ -6,14 +6,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>MovieInfo.API</RootNamespace>
   </PropertyGroup>
-
-   
-
-  <ItemGroup>
-   
-  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MovieInfo.Data\MovieInfo.Data.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.*" />
     
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />

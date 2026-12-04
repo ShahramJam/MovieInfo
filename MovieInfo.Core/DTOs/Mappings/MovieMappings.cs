@@ -20,12 +20,11 @@ public static class MovieMappings
             movie.Director.Name,
             movie.CountryId,
             movie.Country.Name,
-            movie.Genres.Select(genre => genre.Name).OrderBy(name => name).ToList(),
+            [.. movie.Genres.Select(genre => genre.Name).OrderBy(name => name)],
             includeActors
-                ? movie.MovieActors
+                ? [.. movie.MovieActors
                     .OrderBy(movieActor => movieActor.Actor.Name)
-                    .Select(movieActor => movieActor.ToResponse())
-                    .ToList()
+                    .Select(movieActor => movieActor.ToResponse())]
                 : []);
     }
 
@@ -85,17 +84,17 @@ public static class MovieMappings
             Director = director,
             CountryId = country.Id,
             Country = country,
-            Genres = genres.ToList(),
+            Genres = [.. genres],
             MovieDetails = request.MovieDetails is null
     ? null
     : new MovieDetails
     {
-        Synopsis = request.MovieDetails.Synopsis,
-        Language = request.MovieDetails.Language,
-        Budget = (decimal)request.MovieDetails.Budget
+        Synopsis = request.MovieDetails.Synopsis ?? string.Empty,
+        Language = request.MovieDetails.Language ?? string.Empty,
+        Budget = request.MovieDetails.Budget ?? 0m
     },
 
-            MovieActors = actors.Select(actor => actor.ToMovieActor()).ToList()
+            MovieActors = [.. actors.Select(actor => actor.ToMovieActor())]
         };
     }
 
@@ -123,9 +122,9 @@ public static class MovieMappings
         if (request.MovieDetails is not null)
         {
             movie.MovieDetails ??= new MovieDetails();
-            movie.MovieDetails.Synopsis = request.MovieDetails.Synopsis;
-            movie.MovieDetails.Language = request.MovieDetails.Language;
-            movie.MovieDetails.Budget = (decimal)request.MovieDetails.Budget;
+            movie.MovieDetails.Synopsis = request.MovieDetails.Synopsis ?? string.Empty;
+            movie.MovieDetails.Language = request.MovieDetails.Language ?? string.Empty;
+            movie.MovieDetails.Budget = request.MovieDetails.Budget ?? 0m;
         }
         movie.SyncActors(actors);
     }
