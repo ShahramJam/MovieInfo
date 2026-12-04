@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace MovieInfo.Core.DTOs.Actors;
+namespace MovieInfo.Shared.DTOs.Actors;
 
 public record UpdateActorRequest(
     [Required, StringLength(150, MinimumLength = 1)] string Name,

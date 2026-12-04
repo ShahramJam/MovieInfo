@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using MovieInfo.Core.DTOs.Paging;
-using MovieInfo.Core.DTOs.Reports;
 using MovieInfo.Service.Contracts;
+using MovieInfo.Shared.DTOs.Paging;
+using MovieInfo.Shared.DTOs.Reports;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;

@@ -1,5 +1,5 @@
-using MovieInfo.Core.DTOs.Actors;
 using MovieInfo.Core.Models;
+using MovieInfo.Shared.DTOs.Actors;
 
 namespace MovieInfo.Services.Mappings;
 

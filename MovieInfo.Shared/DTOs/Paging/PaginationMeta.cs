@@ -1,4 +1,4 @@
-﻿namespace MovieInfo.Core.DTOs.Paging;
+﻿namespace MovieInfo.Shared.DTOs.Paging;
 
 public sealed record PaginationMeta(
     int TotalItems,

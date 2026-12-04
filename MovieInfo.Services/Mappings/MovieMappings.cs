@@ -1,5 +1,5 @@
-using MovieInfo.Core.DTOs.Movies;
 using MovieInfo.Core.Models;
+using MovieInfo.Shared.DTOs.Movies;
 using System.Collections.Generic;
 using System.Linq;
 

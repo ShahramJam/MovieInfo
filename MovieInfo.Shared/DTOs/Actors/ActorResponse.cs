@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace MovieInfo.Core.DTOs.Actors;
+namespace MovieInfo.Shared.DTOs.Actors;
 
 public record ActorResponse(
     int Id,

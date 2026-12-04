@@ -1,9 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.Movies;
-using MovieInfo.Core.DTOs.Paging;
-using MovieInfo.Core.DTOs.Reviews;
 using MovieInfo.Core.Models;
+using MovieInfo.Shared.DTOs.Actors;
+using MovieInfo.Shared.DTOs.Movies;
+using MovieInfo.Shared.DTOs.Paging;
+using MovieInfo.Shared.DTOs.Reviews;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;

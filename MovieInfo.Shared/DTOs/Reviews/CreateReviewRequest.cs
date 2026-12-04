@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace MovieInfo.Core.DTOs.Reviews;
+namespace MovieInfo.Shared.DTOs.Reviews;
 
 public record CreateReviewRequest(
     [Required, StringLength(100, MinimumLength = 1)] string ReviewerName,

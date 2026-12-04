@@ -1,7 +1,7 @@
-using MovieInfo.Core.DTOs.Actors;
-using MovieInfo.Core.DTOs.Reviews;
+using MovieInfo.Shared.DTOs.Actors;
+using MovieInfo.Shared.DTOs.Reviews;
 
-namespace MovieInfo.Core.DTOs.Movies;
+namespace MovieInfo.Shared.DTOs.Movies;
 
 public record MovieDetailResponse(
     int Id,
