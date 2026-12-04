@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.JsonPatch;
 using Microsoft.AspNetCore.Mvc;
 using MovieInfo.Core.DTOs.Actors;
 using MovieInfo.Core.DTOs.Mappings;
@@ -327,6 +328,82 @@ public class MoviesController(IUnitOfWork unitOfWork) : ControllerBase
         }
 
         return (new MovieRelations(director, country, genres, actors), null);
+    }
+
+    [HttpPatch("{id:int}")]
+    public async Task<Results<NoContent, NotFound, ValidationProblem, ProblemHttpResult>> PatchMovie(
+    int id, [FromBody] JsonPatchDocument<PatchMovieDto>? patchDoc, CancellationToken ct = default)
+    {
+        if (patchDoc is null)
+        {
+            return BadRequestProblem("Invalid patch document", "Patch document cannot be null.");
+        }
+
+        var movie = await unitOfWork.Movies.GetForUpdateAsync(id, ct);
+        if (movie is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // 1. Mappa nuvarande databasvärden till PatchMovieDto
+        var dtoToPatch = new PatchMovieDto
+        {
+            Title = movie.Title,
+            Year = movie.Year,
+            Duration = movie.Duration,
+            MovieDetails = new PatchMovieDetailsDto
+            {
+                Synopsis = movie.MovieDetails?.Synopsis,
+                Language = movie.MovieDetails?.Language,
+                Budget = movie.MovieDetails?.Budget ?? 0m
+            }
+        };
+
+        // 2. Applicera JSON Patch-operationerna och fånga ev. ogiltiga sökvägar/operationer i ModelState
+        patchDoc.ApplyTo(dtoToPatch, ModelState);
+
+        if (!ModelState.IsValid)
+        {
+            return TypedResults.ValidationProblem(ModelState.ToDictionary(
+                kvp => kvp.Key,
+                kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray()));
+        }
+
+        // 3. Kör DataAnnotations-validering på det patchade objektet
+        if (!TryValidateModel(dtoToPatch))
+        {
+            return TypedResults.ValidationProblem(ModelState.ToDictionary(
+                kvp => kvp.Key,
+                kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray()));
+        }
+
+        // 4. Kör dina affärsregler från Del 6 (unikt namn, budget >= 0, dokumentär-gräns, år)
+        var ruleError = await ValidateMovieBusinessRulesAsync(
+            dtoToPatch.Title,
+            dtoToPatch.Year,
+            dtoToPatch.MovieDetails.Budget,
+            (IReadOnlyCollection<Genre>)movie.Genres,
+            movie.MovieActors.Count,
+            excludeMovieId: id,
+            ct);
+
+        if (ruleError is not null)
+        {
+            return ruleError;
+        }
+
+        // 5. Skriv tillbaka de patchade värdena till entiteterna
+        movie.Title = dtoToPatch.Title.Trim();
+        movie.Year = dtoToPatch.Year;
+        movie.Duration = dtoToPatch.Duration;
+
+        movie.MovieDetails ??= new MovieDetails();
+        movie.MovieDetails.Synopsis = dtoToPatch.MovieDetails.Synopsis?.Trim() ?? string.Empty;
+        movie.MovieDetails.Language = dtoToPatch.MovieDetails.Language?.Trim() ?? string.Empty;
+        movie.MovieDetails.Budget = dtoToPatch.MovieDetails.Budget;
+
+        await unitOfWork.SaveChangesAsync(ct);
+        return TypedResults.NoContent();
     }
 
     private static ProblemHttpResult BadRequestProblem(string title, string detail) =>
