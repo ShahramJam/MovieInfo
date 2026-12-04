@@ -1,4 +1,4 @@
-namespace MovieInfo.Core.DTOs.MovieDetails;
+namespace MovieInfo.Core.DTOs.Movies;
 
 public record MovieDetailsResponse(
     int Id,

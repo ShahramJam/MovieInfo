@@ -10,4 +10,5 @@ public record CreateMovieRequest(
     [Range(1, int.MaxValue)] int DirectorId,
     [Range(1, int.MaxValue)] int CountryId,
     [Required, MinLength(1)] List<int> GenreIds,
-    List<int>? ActorIds = null);
+    List<int>? ActorIds = null,
+    MovieDetailsRequest? MovieDetails = null);

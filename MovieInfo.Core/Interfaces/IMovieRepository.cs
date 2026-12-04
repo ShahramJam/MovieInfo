@@ -16,6 +16,8 @@ public interface IMovieRepository
     Task<bool> ExistsAsync(int id, CancellationToken ct = default);
     void Add(Movie movie);
     void Remove(Movie movie);
+    Task<bool> TitleExistsAsync(string title, int? excludeMovieId = null, CancellationToken ct = default);
+    Task<Movie?> GetWithGenresAndActorCountAsync(int id, CancellationToken ct = default);
 }
 
 //public interface IMovieRepository2

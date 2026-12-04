@@ -45,4 +45,17 @@ public sealed class ReviewRepository(MovieInfoDbContext context) : IReviewReposi
     {
         context.Reviews.Remove(review);
     }
+
+    public Task<int> CountByMovieIdAsync(int movieId, CancellationToken ct = default)
+    {
+        return context.Reviews.CountAsync(r => r.MovieId == movieId, ct);
+    }
+
+    public Task<bool> ReviewerExistsAsync(int movieId, string reviewerName, CancellationToken ct = default)
+    {
+        var normalizedReviewer = reviewerName.Trim();
+        return context.Reviews.AnyAsync(
+            r => r.MovieId == movieId && r.ReviewerName == normalizedReviewer,
+            ct);
+    }
 }

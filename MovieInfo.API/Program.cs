@@ -20,6 +20,7 @@ namespace MovieInfo.API
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddSqlServerPersistence(builder.Configuration);
             builder.Services.AddOpenApi();
+            builder.Services.AddHostedService<ReviewCleanupBackgroundService>();
 
             var app = builder.Build();
 

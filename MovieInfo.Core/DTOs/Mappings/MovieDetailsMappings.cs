@@ -1,11 +1,11 @@
-using MovieInfo.Core.DTOs.MovieDetails;
-using MovieDetailsEntity = MovieInfo.Core.Models.MovieDetails;
+using MovieInfo.Core.DTOs.Movies;
+using MovieInfo.Core.Models;
 
 namespace MovieInfo.Core.DTOs.Mappings;
 
 public static class MovieDetailsMappings
 {
-    public static MovieDetailsResponse ToResponse(this MovieDetailsEntity movieDetails)
+    public static MovieDetailsResponse ToResponse(this MovieDetails movieDetails)
     {
         return new MovieDetailsResponse(
             movieDetails.Id,
