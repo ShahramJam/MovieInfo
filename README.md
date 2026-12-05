@@ -1,6 +1,6 @@
 # MovieInfo API
 
-MovieInfo is a RESTful ASP.NET Core Web API for managing movies, actors, reviews, and movie data. The solution is organized around Clean Architecture principles with separate API, application, domain, infrastructure, presentation, contract, and shared projects.
+MovieInfo is a RESTful ASP.NET Core Web API for managing movies, actors, reviews, and movie data. The solution is organized around Clean Architecture principles with separate API, application, domain, data, presentation, and shared projects.
 
 **Repository:** [ShahramJam/MovieInfo](https://github.com/ShahramJam/MovieInfo)
 
@@ -29,6 +29,7 @@ MovieInfo is a RESTful ASP.NET Core Web API for managing movies, actors, reviews
 - Newtonsoft JSON / JSON Patch
 - ASP.NET Core OpenAPI
 - Scalar API reference
+- xUnit and Moq
 
 ## Architecture
 
@@ -42,7 +43,8 @@ MovieInfo.slnx
 ├── MovieInfo.Service.Contracts # Service interfaces and contracts
 ├── MovieInfo.Services          # Application/service implementations
 ├── MovieInfo.Shared            # Shared models and utilities
-└── MovieInfo.Presentation      # API presentation and endpoint components
+├── MovieInfo.Presentation      # API presentation and endpoint components
+└── MovieInfo.Tests             # Unit tests
 ```
 
 ### Dependency flow
@@ -66,6 +68,7 @@ MovieInfo.Presentation / MovieInfo.API
 - **Core** contains domain entities and repository or application contracts.
 - **Shared** provides reusable models and support types.
 - **Data** implements persistence through Entity Framework Core and repositories.
+- **Tests** verifies service behavior and global exception handling using unit tests.
 
 ## Main Domain Models
 
@@ -322,11 +325,35 @@ Base route: `/api/reports`
 
 The API uses ASP.NET Core `ProblemDetails` and a global exception handler for validation, conflict, and error responses.
 
+## Testing
+
+The solution contains the `MovieInfo.Tests` unit test project. It uses xUnit test cases and Moq to isolate services and infrastructure from repository dependencies.
+
+Test coverage includes:
+
+- Movie creation rules, including duplicate titles, negative budgets, documentary restrictions, and missing movies
+- Review limits for old and recent movies, duplicate reviewers, and successful review creation
+- Mapping of API exceptions to HTTP status codes and RFC 9457-style `ProblemDetails` responses
+- Suppression of sensitive exception details for unhandled server errors
+
+Run all tests:
+
+```bash
+dotnet test MovieInfo.slnx
+```
+
+Run the test project directly:
+
+```bash
+dotnet test MovieInfo.Tests/MovieInfo.Tests.csproj
+```
+
 ## Development Commands
 
 ```bash
 dotnet restore
 dotnet build MovieInfo.slnx
+dotnet test MovieInfo.slnx
 dotnet run --project MovieInfo.API
 dotnet ef migrations add MigrationName --project MovieInfo.Data --startup-project MovieInfo.API
 dotnet ef database update --project MovieInfo.Data --startup-project MovieInfo.API
