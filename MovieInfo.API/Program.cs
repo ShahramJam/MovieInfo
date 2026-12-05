@@ -1,5 +1,5 @@
-
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +9,7 @@ using MovieInfo.API.Extensions.DI;
 using MovieInfo.API.Infrastructure;
 using MovieInfo.Presentation.Controllers;
 using Scalar.AspNetCore;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -19,7 +20,7 @@ namespace MovieInfo.API
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
-             
+
             builder.Services.AddControllers(options =>
             {
                 options.ReturnHttpNotAcceptable = true;
@@ -45,10 +46,24 @@ namespace MovieInfo.API
 
             app.UseExceptionHandler();
             app.UseStatusCodePages();
+            app.Use(async (context, next) =>
+            {
+                var acceptHeaders = context.Request.Headers.Accept;
+                if (acceptHeaders.Count > 0 &&
+                    !acceptHeaders.Any(h => h is not null &&
+                        (h.Contains("application/json", StringComparison.OrdinalIgnoreCase) ||
+                         h.Contains("*/*", StringComparison.OrdinalIgnoreCase))))
+                {
+                    context.Response.StatusCode = StatusCodes.Status406NotAcceptable;
+                    return;
+                }
+
+                await next();
+            });
             app.UseHttpsRedirection();
             app.UseAuthentication();
             app.UseAuthorization();
-
+            app.UseAcceptHeaderValidation();
             app.MapControllers();
 
             await app.RunAsync();

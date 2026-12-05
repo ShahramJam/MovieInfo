@@ -1,0 +1,49 @@
+﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using MovieInfo.API;
+using MovieInfo.Data.Context;
+using MovieInfo.Data.Seed;
+using System;
+using System.Threading.Tasks;
+
+namespace MovieInfo.Tests.IntegrationTests;
+
+public sealed class MovieInfoWebApplicationFactory : WebApplicationFactory<Program>
+{
+    private readonly string _dbName = $"MovieInfoTestDb_{Guid.NewGuid()}";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+
+        builder.ConfigureServices(services =>
+        {
+            // EF Core 9/10: Remove IDbContextOptionsConfiguration<TContext> so SQL Server isn't registered
+            services.RemoveAll<IDbContextOptionsConfiguration<MovieInfoDbContext>>();
+            services.RemoveAll<DbContextOptions<MovieInfoDbContext>>();
+            services.RemoveAll<MovieInfoDbContext>();
+
+            // Stop the 10-minute background cleanup timer during tests
+            services.RemoveAll<IHostedService>();
+
+            // Register an isolated InMemory database with your real DbSeeder
+            services.AddDbContext<MovieInfoDbContext>(options =>
+                options
+                    .UseInMemoryDatabase(_dbName)
+                    .UseSeeding(DbSeeder.Seed)
+                    .UseAsyncSeeding(DbSeeder.SeedAsync));
+        });
+    }
+
+    public async Task InitializeDatabaseAsync()
+    {
+        using var scope = Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MovieInfoDbContext>();
+        await context.Database.EnsureCreatedAsync();
+    }
+}
