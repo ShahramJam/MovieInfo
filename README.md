@@ -1,74 +1,64 @@
 # MovieInfo API
 
-MovieInfo is a RESTful ASP.NET Core Web API for managing movies, actors, reviews, and movie data. The solution is organized around Clean Architecture principles with separate API, application, domain, data, presentation, and shared projects.
+A RESTful ASP.NET Core API for managing movies and associated people and metadata. The solution follows Clean Architecture principles with separate API, presentation, application, domain, data, shared, and test projects.
 
 **Repository:** [ShahramJam/MovieInfo](https://github.com/ShahramJam/MovieInfo)
 
 ## Features
 
-- CRUD operations for movies and actors
-- Movie details, directors, countries, genres, cast associations, and roles
-- Paginated movie, actor, and review listings
-- Filtering movies by genre, year, and actor
-- Review creation, listing, and deletion
-- Movie reports and aggregate statistics
-- JSON Patch support for partial movie updates
-- Data validation and RFC 9457-style problem responses
-- Global exception handling
-- SQL Server persistence through Entity Framework Core
-- Development database seeding
-- Background cleanup for excessive reviews
-- OpenAPI documentation and Scalar API reference in Development
+- Create, read, update, and delete movies
+- Manage actors and movie–actor associations
+- Create, list, and delete movie reviews
+- Filter and paginate movies and actors
+- Retrieve movie details, reports, and aggregate statistics
+- Support partial movie updates with JSON Patch
+- Persist data with Entity Framework Core and SQL Server
+- Provide OpenAPI and Scalar documentation in Development
+- Return consistent RFC 9457-style `ProblemDetails` responses
+- Include unit, integration, and architecture tests
 
 ## Technology Stack
 
-- C# / .NET 10
+- C# and .NET 10
 - ASP.NET Core Web API
 - Entity Framework Core 10
 - SQL Server
-- Newtonsoft JSON / JSON Patch
+- Newtonsoft.Json and JSON Patch
 - ASP.NET Core OpenAPI
-- Scalar API reference
+- Scalar
 - xUnit and Moq
 
 ## Architecture
 
-The solution contains the following projects:
-
 ```text
 MovieInfo.slnx
-├── MovieInfo.API               # Composition root and HTTP configuration
-├── MovieInfo.Core              # Domain models and core interfaces
-├── MovieInfo.Data              # EF Core context, repositories, migrations, and seeding
-├── MovieInfo.Service.Contracts # Service interfaces and contracts
-├── MovieInfo.Services          # Application/service implementations
+├── MovieInfo.API               # Application startup and configuration
+├── MovieInfo.Presentation      # HTTP controllers
+├── MovieInfo.Services          # Application use cases
+├── MovieInfo.Service.Contracts # Service interfaces and DTO contracts
+├── MovieInfo.Core              # Domain entities and core abstractions
+├── MovieInfo.Data              # EF Core context, repositories, and migrations
 ├── MovieInfo.Shared            # Shared models and utilities
-├── MovieInfo.Presentation      # API presentation and endpoint components
-└── MovieInfo.Tests             # Unit tests
+└── MovieInfo.Tests             # Unit, integration, and architecture tests
 ```
 
-### Dependency flow
+Dependency direction:
 
 ```text
-MovieInfo.Presentation / MovieInfo.API
-                    ↓
-          MovieInfo.Services
-                    ↓
-     MovieInfo.Service.Contracts
-                    ↓
-         MovieInfo.Core / Shared
-                    ↓
-           MovieInfo.Data
+API → Presentation → Services → Service.Contracts
+                              ↘ Core + Shared
+                                  ↓
+                                Data
 ```
 
-- **API** hosts the application and configures dependency injection, middleware, and startup behavior.
-- **Presentation** contains HTTP-facing controllers or endpoint-related components.
-- **Services** implements application use cases and orchestrates domain operations.
-- **Service.Contracts** defines service abstractions.
-- **Core** contains domain entities and repository or application contracts.
-- **Shared** provides reusable models and support types.
-- **Data** implements persistence through Entity Framework Core and repositories.
-- **Tests** verifies service behavior and global exception handling using unit tests.
+- **API** configures dependency injection, middleware, database access, OpenAPI, and startup behavior.
+- **Presentation** exposes HTTP controllers and API contracts.
+- **Services** implements application use cases.
+- **Service.Contracts** defines service interfaces and DTO contracts.
+- **Core** contains domain models and repository abstractions.
+- **Shared** contains reusable request, response, and utility types.
+- **Data** implements persistence using Entity Framework Core.
+- **Tests** validates behavior, exceptions, integration points, and architecture constraints.
 
 ## Main Domain Models
 
@@ -86,18 +76,9 @@ MovieInfo.Presentation / MovieInfo.API
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- Microsoft SQL Server or SQL Server LocalDB
+- SQL Server or SQL Server LocalDB
+- Git
 - Optional: Visual Studio 2022/2026 or Visual Studio Code
-
-The default development connection uses Windows authentication:
-
-```json
-{
-  "ConnectionStrings": {
-    "MovieInfoDb": "Server=localhost;Database=MovieInfoDb;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
-  }
-}
-```
 
 ## Getting Started
 
@@ -110,7 +91,17 @@ cd MovieInfo
 
 ### 2. Configure SQL Server
 
-Update `MovieInfo.API/appsettings.json`, or provide a connection string through user secrets or environment variables.
+Set `ConnectionStrings:MovieInfoDb` in `MovieInfo.API/appsettings.json`, or override it with user secrets or an environment variable.
+
+Example:
+
+```json
+{
+  "ConnectionStrings": {
+    "MovieInfoDb": "Server=localhost;Database=MovieInfoDb;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+  }
+}
+```
 
 Using .NET user secrets:
 
@@ -118,6 +109,7 @@ Using .NET user secrets:
 cd MovieInfo.API
 dotnet user-secrets init
 dotnet user-secrets set "ConnectionStrings:MovieInfoDb" "Server=localhost;Database=MovieInfoDb;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+cd ..
 ```
 
 ### 3. Restore dependencies
@@ -146,33 +138,25 @@ dotnet ef database update --project MovieInfo.Data --startup-project MovieInfo.A
 dotnet run --project MovieInfo.API
 ```
 
-Development documentation routes are typically:
+In Development, OpenAPI and Scalar are available under the ports configured in `MovieInfo.API/Properties/launchSettings.json`.
 
-- OpenAPI JSON: `https://localhost:7122/openapi/v1.json`
-- Scalar UI: `https://localhost:7122/scalar/v1`
-
-The exact ports are defined by the launch profile in `MovieInfo.API/Properties/launchSettings.json`.
+- OpenAPI JSON: `https://localhost:<port>/openapi/v1.json`
+- Scalar UI: `https://localhost:<port>/scalar/v1`
 
 ## API Overview
 
-All resource endpoints use JSON request and response bodies.
+All resource endpoints use JSON request and response bodies unless otherwise noted.
 
 ### Pagination
-
-Paginated endpoints accept:
 
 ```text
 page=1
 pageSize=10
 ```
 
-Default normalization behavior:
-
 - `page` defaults to `1`
 - `pageSize` defaults to `10`
 - Maximum `pageSize` is `100`
-
-A paginated response has this shape:
 
 ```json
 {
@@ -186,7 +170,7 @@ A paginated response has this shape:
 }
 ```
 
-## Movies
+### Movies
 
 Base route: `/api/movies`
 
@@ -196,21 +180,21 @@ Base route: `/api/movies`
 | `GET` | `/api/movies/{id}` | Get one movie |
 | `GET` | `/api/movies/{id}/details` | Get detailed movie information |
 | `POST` | `/api/movies` | Create a movie |
-| `PUT` | `/api/movies/{id}` | Replace a movie and its associations |
+| `PUT` | `/api/movies/{id}` | Replace a movie |
 | `PATCH` | `/api/movies/{id}` | Partially update a movie |
 | `DELETE` | `/api/movies/{id}` | Delete a movie |
-| `POST` | `/api/movies/{movieId}/actors` | Add an actor to a movie |
+| `POST` | `/api/movies/{movieId}/actors` | Add an actor association |
 | `POST` | `/api/movies/{movieId}/actors/{actorId}` | Add an actor with a role |
 
-### Filter movies
+Filter example:
 
 ```http
 GET /api/movies?page=1&pageSize=10&genre=Drama&year=1994&actor=Tim%20Robbins&withActors=true
 ```
 
-Supported query parameters: `page`, `pageSize`, `genre`, `year`, `actor`, and `withActors`.
+Supported filters: `page`, `pageSize`, `genre`, `year`, `actor`, and `withActors`.
 
-### Create a movie
+Create example:
 
 ```http
 POST /api/movies
@@ -232,7 +216,7 @@ Content-Type: application/json
 }
 ```
 
-### JSON Patch
+JSON Patch example:
 
 ```http
 PATCH /api/movies/1
@@ -246,7 +230,7 @@ Content-Type: application/json-patch+json
 ]
 ```
 
-## Actors
+### Actors
 
 Base route: `/api/actors`
 
@@ -257,7 +241,7 @@ Base route: `/api/actors`
 | `POST` | `/api/actors` | Create an actor |
 | `PUT` | `/api/actors/{id}` | Update an actor |
 
-## Reviews
+### Reviews
 
 | Method | Route | Description |
 |---|---|---|
@@ -278,7 +262,7 @@ Content-Type: application/json
 }
 ```
 
-Review validation includes:
+Review validation:
 
 - Reviewer name: 1–100 characters
 - Comment: 1–2,000 characters
@@ -287,7 +271,7 @@ Review validation includes:
 - Maximum 10 reviews per movie
 - Maximum 5 reviews for movies older than 20 years
 
-## Reports
+### Reports
 
 Base route: `/api/reports`
 
@@ -302,20 +286,20 @@ Base route: `/api/reports`
 
 ## Business Rules
 
-1. A movie is limited to 10 reviews.
+1. A movie can have at most 10 reviews.
 2. An actor cannot be associated with the same movie more than once.
 3. Movie budgets cannot be negative.
-4. Movies older than 20 years are limited to 5 reviews.
-5. Documentaries cannot have more than 10 actors or a budget greater than 1,000,000.
+4. Movies older than 20 years can have at most 5 reviews.
+5. Documentaries can have at most 10 actors and a budget no greater than 1,000,000.
 6. Movie titles must be unique.
 7. Release year must be at least 1888 and no more than one year in the future.
 8. The same reviewer cannot review the same movie twice.
 
-## HTTP Status Codes
+## HTTP Responses
 
-| Status | When it is returned |
+| Status | Meaning |
 |---|---|
-| `200 OK` | Successful read operation |
+| `200 OK` | Successful read or update operation |
 | `201 Created` | Resource created successfully |
 | `204 No Content` | Successful update or delete |
 | `400 Bad Request` | Invalid or rule-breaking request |
@@ -323,18 +307,21 @@ Base route: `/api/reports`
 | `409 Conflict` | Duplicate title, association, or review |
 | `500 Internal Server Error` | Unexpected server-side exception |
 
-The API uses ASP.NET Core `ProblemDetails` and a global exception handler for validation, conflict, and error responses.
+The API uses ASP.NET Core `ProblemDetails` and a global exception handler for validation, conflict, and server errors.
 
 ## Testing
 
-The solution contains the `MovieInfo.Tests` unit test project. It uses xUnit test cases and Moq to isolate services and infrastructure from repository dependencies.
+The test project includes unit, integration, and architecture tests.
 
-Test coverage includes:
+Coverage includes:
 
-- Movie creation rules, including duplicate titles, negative budgets, documentary restrictions, and missing movies
-- Review limits for old and recent movies, duplicate reviewers, and successful review creation
-- Mapping of API exceptions to HTTP status codes and RFC 9457-style `ProblemDetails` responses
-- Suppression of sensitive exception details for unhandled server errors
+- Movie and review business rules
+- Duplicate titles and associations
+- Negative budgets and documentary restrictions
+- Review limits and duplicate reviewers
+- Exception-to-HTTP response mapping
+- Sensitive exception detail suppression
+- Architecture dependency constraints
 
 Run all tests:
 
@@ -351,7 +338,7 @@ dotnet test MovieInfo.Tests/MovieInfo.Tests.csproj
 ## Development Commands
 
 ```bash
-dotnet restore
+dotnet restore MovieInfo.slnx
 dotnet build MovieInfo.slnx
 dotnet test MovieInfo.slnx
 dotnet run --project MovieInfo.API
