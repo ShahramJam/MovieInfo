@@ -20,7 +20,7 @@ namespace MovieInfo.Tests;
 /// • Services_ShouldNotReference_DataOrPresentationAssemblies: Säkerställer att servicelagret aldrig pratar direkt med EF Core / MovieInfoDbContext utan alltid går via IUnitOfWork.
 /// • Core_ShouldNotDependOn_AnyOuterLayers: Garanterar att domänkärnan är helt oberoende av alla yttre lager.
 /// </remarks>
- 
+
 
 public class ArchitectureTests
 {
