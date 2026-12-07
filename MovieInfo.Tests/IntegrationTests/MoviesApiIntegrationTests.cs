@@ -10,8 +10,6 @@ using System.Threading.Tasks;
 
 namespace MovieInfo.Tests.IntegrationTests;
 
-
-
 public sealed class MoviesApiIntegrationTests : IAsyncLifetime
 {
     private readonly MovieInfoWebApplicationFactory _factory = new();
@@ -35,7 +33,7 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
 
         // Act
-        var response = await _client.GetAsync("/api/movies?page=1&pageSize=5", ct);
+        var response = await _client.GetAsync("/api/v1/movies?page=1&pageSize=5", ct);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -63,7 +61,7 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
             GenreIds: [1]);
 
         // Act
-        var response = await _client.PostAsJsonAsync("/api/movies", request, ct);
+        var response = await _client.PostAsJsonAsync("/api/v1/movies", request, ct);
 
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -80,7 +78,7 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
 
         // Act
-        var response = await _client.GetAsync("/api/movies/999999", ct);
+        var response = await _client.GetAsync("/api/v1/movies/999999", ct);
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -106,12 +104,12 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
         using var content = new StringContent(patchJson, Encoding.UTF8, "application/json-patch+json");
 
         // Act
-        var patchResponse = await _client.PatchAsync("/api/movies/1", content, ct);
+        var patchResponse = await _client.PatchAsync("/api/v1/movies/1", content, ct);
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, patchResponse.StatusCode);
 
-        var updatedDetails = await _client.GetFromJsonAsync<MovieDetailResponse>("/api/movies/1/details", ct);
+        var updatedDetails = await _client.GetFromJsonAsync<MovieDetailResponse>("/api/v1/movies/1/details", ct);
         Assert.NotNull(updatedDetails);
         Assert.Equal("The Shawshank Redemption (Patched)", updatedDetails.Title);
         Assert.Equal(35_000_000m, updatedDetails.MovieDetails?.Budget);
@@ -123,7 +121,7 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
         var ct = TestContext.Current.CancellationToken;
 
         // Arrange
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/movies");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/movies");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/xml"));
 
         // Act
