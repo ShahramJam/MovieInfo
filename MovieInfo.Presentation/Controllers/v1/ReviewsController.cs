@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -7,9 +8,10 @@ using MovieInfo.Shared.DTOs.Reviews;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.Presentation.Controllers;
+namespace MovieInfo.Presentation.Controllers.v1;
 
-[Route("api")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}")] // URL: /api/v1/
 [ApiController]
 public class ReviewsController(IServiceManager services) : ControllerBase
 {

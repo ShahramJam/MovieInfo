@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
-using MovieInfo.Presentation.Controllers;
+using MovieInfo.Presentation.Controllers.v1;
 using MovieInfo.Service.Contracts;
 using MovieInfo.Services;
 using System;

@@ -9,10 +9,14 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Mvc" Version="10.2.1" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MovieInfo.Service.Contracts\MovieInfo.Service.Contracts.csproj" />
     <ProjectReference Include="..\MovieInfo.Shared\MovieInfo.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Controllers\v2\" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -8,9 +9,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.Presentation.Controllers;
+namespace MovieInfo.Presentation.Controllers.v1;
 
-[Route("api/reports")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")] // URL: /api/v1/reports
 [ApiController]
 public class ReportsController(IServiceManager services) : ControllerBase
 {

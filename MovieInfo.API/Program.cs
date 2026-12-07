@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,9 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MovieInfo.API.Extensions.DI;
 using MovieInfo.API.Infrastructure;
-using MovieInfo.Presentation.Controllers;
-using Scalar.AspNetCore;
-using System;
+using MovieInfo.Presentation.Controllers.v1;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -26,40 +23,26 @@ namespace MovieInfo.API
                 options.ReturnHttpNotAcceptable = true;
                 options.InputFormatters.Insert(0, GetJsonPatchInputFormatter());
             })
-                .AddApplicationPart(typeof(MoviesController).Assembly);
+            .AddApplicationPart(typeof(MoviesController).Assembly);
 
+            builder.Services.AddCustomApiVersioning();
             builder.Services.AddProblemDetails();
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddSqlServerPersistence(builder.Configuration);
             builder.Services.AddApplicationServices();
-            builder.Services.AddOpenApi();
             builder.Services.AddHostedService<ReviewCleanupBackgroundService>();
 
             var app = builder.Build();
 
+            app.UseExceptionHandler();
+            app.UseStatusCodePages();
+
             if (app.Environment.IsDevelopment())
             {
                 await app.SeedDataAsync();
-                app.MapOpenApi();
-                app.MapScalarApiReference();
+                app.UseScalarWithVersioning();
             }
 
-            app.UseExceptionHandler();
-            app.UseStatusCodePages();
-            app.Use(async (context, next) =>
-            {
-                var acceptHeaders = context.Request.Headers.Accept;
-                if (acceptHeaders.Count > 0 &&
-                    !acceptHeaders.Any(h => h is not null &&
-                        (h.Contains("application/json", StringComparison.OrdinalIgnoreCase) ||
-                         h.Contains("*/*", StringComparison.OrdinalIgnoreCase))))
-                {
-                    context.Response.StatusCode = StatusCodes.Status406NotAcceptable;
-                    return;
-                }
-
-                await next();
-            });
             app.UseHttpsRedirection();
             app.UseAuthentication();
             app.UseAuthorization();
@@ -68,15 +51,16 @@ namespace MovieInfo.API
 
             await app.RunAsync();
         }
-        static NewtonsoftJsonPatchInputFormatter GetJsonPatchInputFormatter()
+
+        private static NewtonsoftJsonPatchInputFormatter GetJsonPatchInputFormatter()
         {
-            var builder = new ServiceCollection()
+            using var provider = new ServiceCollection()
                 .AddLogging()
                 .AddMvc()
                 .AddNewtonsoftJson()
                 .Services.BuildServiceProvider();
 
-            return builder
+            return provider
                 .GetRequiredService<IOptions<MvcOptions>>()
                 .Value
                 .InputFormatters
