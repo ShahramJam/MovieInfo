@@ -14,6 +14,9 @@
     <Project Path="MovieInfo.API/MovieInfo.API.csproj" />
     <Project Path="MovieInfo.Presentation/MovieInfo.Presentation.csproj" Id="32d80f2c-071a-4bdd-9840-5c76b69ec975" />
   </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="MovieInfo.Tests/MovieInfo.Tests.csproj" Id="2ae0176d-9bf1-4907-915b-80845c55a33c" />
   </Folder>
