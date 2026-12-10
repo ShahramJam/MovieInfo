@@ -1,0 +1,8 @@
+﻿<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'MovieInfo.API' Or 
+                            '$(MSBuildProjectName)' == 'MovieInfo.Presentation' Or 
+                            '$(MSBuildProjectName)' == 'MovieInfo.Shared'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+</Project>

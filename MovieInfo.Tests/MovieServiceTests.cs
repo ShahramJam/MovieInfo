@@ -108,7 +108,7 @@ public class MovieServiceTests
             .ReturnsAsync(false);
 
         // Act & Assert
-        var ex = await Assert.ThrowsAsync<BadRequestException>(() => _sut.CreateMovieAsync(request));
+        var ex = await Assert.ThrowsAsync<BadRequestException>(() => _sut.CreateMovieAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains("negative", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
     private void SetupValidRelations(string genreName = "Sci-Fi")
