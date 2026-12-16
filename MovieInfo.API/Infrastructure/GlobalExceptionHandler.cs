@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using MovieInfo.API.Infrastructure.Logging;
 using MovieInfo.Core.Exceptions;
 using System;
 using System.Collections.Generic;
@@ -10,17 +11,19 @@ using System.Threading.Tasks;
 
 namespace MovieInfo.API.Infrastructure;
 
-public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetailsService, ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+public sealed class GlobalExceptionHandler(
+    IProblemDetailsService problemDetailsService,
+    ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         if (exception is ApiException)
         {
-            logger.LogWarning("Handled API exception: {ExceptionType} - {Message}", exception.GetType().Name, exception.Message);
+            logger.HandledApiException(exception.GetType().Name, exception.Message);
         }
         else
         {
-            logger.LogError(exception, "Unhandled exception occurred: {Message}", exception.Message);
+            logger.UnhandledException(exception, exception.Message);
         }
 
         var (statusCode, title) = exception switch
