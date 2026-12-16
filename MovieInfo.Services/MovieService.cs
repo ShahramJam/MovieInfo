@@ -31,12 +31,16 @@ public sealed class MovieService(IUnitOfWork unitOfWork, ILogger<MovieService> l
         MovieQueryParams queryParams,
         CancellationToken ct = default)
     {
+        logger.FetchingMovies(queryParams.Page, queryParams.PageSize);
+
         var pagedMovies = await unitOfWork.Movies.GetPagedMoviesAsync(queryParams, ct);
         return pagedMovies.Map(movie => movie.ToResponse(queryParams.WithActors));
     }
 
     public async Task<MovieResponse> GetMovieByIdAsync(int id, bool withActors, CancellationToken ct = default)
     {
+        logger.FetchingMovieById(id, withActors);
+
         var movie = await unitOfWork.Movies.GetByIdAsync(id, withActors, ct)
             ?? throw new NotFoundException($"Movie with ID {id} was not found.");
 

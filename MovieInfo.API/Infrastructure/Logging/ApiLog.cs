@@ -37,4 +37,11 @@ internal static partial class ApiLog
         Level = LogLevel.Error,
         Message = "Unhandled exception occurred: {Message}")]
     public static partial void UnhandledException(this ILogger logger, Exception exception, string message);
+
+    [LoggerMessage(
+    EventId = 5003,
+    Level = LogLevel.Information,
+    Message = "MovieInfo API starting in environment: {EnvironmentName}")]
+    public static partial void ApplicationStarting(this ILogger logger, string environmentName);
+
 }

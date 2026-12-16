@@ -60,4 +60,17 @@ internal static partial class Log
         Level = LogLevel.Information,
         Message = "Deleted review with ID {ReviewId}")]
     public static partial void ReviewDeleted(this ILogger logger, int reviewId);
+
+    [LoggerMessage(
+    EventId = 2006,
+    Level = LogLevel.Debug,
+    Message = "Fetching movies with query parameters: PageNumber={PageNumber}, PageSize={PageSize}")]
+    public static partial void FetchingMovies(this ILogger logger, int pageNumber, int pageSize);
+
+    [LoggerMessage(
+        EventId = 2007,
+        Level = LogLevel.Debug,
+        Message = "Fetching movie with ID {MovieId} (WithActors={WithActors})")]
+    public static partial void FetchingMovieById(this ILogger logger, int movieId, bool withActors);
+
 }

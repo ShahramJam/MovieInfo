@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MovieInfo.API.Extensions.DI;
 using MovieInfo.API.Infrastructure;
+using MovieInfo.API.Infrastructure.Logging;
 using MovieInfo.Presentation.Controllers.v1;
 using System.Linq;
 using System.Threading.Tasks;
@@ -48,6 +50,8 @@ namespace MovieInfo.API
             app.UseAuthorization();
             app.UseAcceptHeaderValidation();
             app.MapControllers();
+
+            app.Logger.ApplicationStarting(app.Environment.EnvironmentName);
 
             await app.RunAsync();
         }
