@@ -14,7 +14,7 @@ public static class ReviewMappings
     {
         return new Review
         {
-            ReviewerName = request.ReviewerName,
+            ReviewerName = request.ReviewerName.Trim(),
             Comment = request.Comment,
             Rating = request.Rating,
             MovieId = movieId

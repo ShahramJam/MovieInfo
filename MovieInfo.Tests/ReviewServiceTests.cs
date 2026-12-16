@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using MovieInfo.Core.Exceptions;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
@@ -21,7 +22,7 @@ public class ReviewServiceTests
         _unitOfWorkMock.Setup(u => u.Movies).Returns(_movieRepoMock.Object);
         _unitOfWorkMock.Setup(u => u.Reviews).Returns(_reviewRepoMock.Object);
 
-        _sut = new ReviewService(_unitOfWorkMock.Object);
+        _sut = new ReviewService(_unitOfWorkMock.Object, NullLogger<ReviewService>.Instance);
     }
 
     [Fact]

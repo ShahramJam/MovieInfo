@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.JsonPatch;
+using Microsoft.Extensions.Logging;
 using MovieInfo.Core.Exceptions;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Core.Models;
 using MovieInfo.Service.Contracts;
+using MovieInfo.Services.Logging;
 using MovieInfo.Services.Mappings;
 using MovieInfo.Shared.DTOs.Actors;
 using MovieInfo.Shared.DTOs.MovieActors;
@@ -16,8 +18,8 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace MovieInfo.Services;
-
-public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
+ 
+public sealed class MovieService(IUnitOfWork unitOfWork, ILogger<MovieService> logger) : IMovieService
 {
     private sealed record MovieRelations(
         Director Director,
@@ -68,6 +70,8 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         unitOfWork.Movies.Add(movie);
         await unitOfWork.SaveChangesAsync(ct);
 
+        logger.MovieCreated(movie.Title, movie.Id);
+
         return movie.ToResponse(includeActors: true);
     }
 
@@ -95,6 +99,7 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         request.UpdateEntity(movie, relations.Director, relations.Country, relations.Genres, relations.Actors);
 
         await unitOfWork.SaveChangesAsync(ct);
+        logger.MovieUpdated(movie.Title, movie.Id);
     }
 
     public async Task PatchMovieAsync(
@@ -155,6 +160,8 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         movie.MovieDetails.Budget = dtoToPatch.MovieDetails.Budget;
 
         await unitOfWork.SaveChangesAsync(ct);
+
+        logger.MoviePatched(movie.Title, movie.Id);
     }
 
     public async Task DeleteMovieAsync(int id, CancellationToken ct = default)
@@ -164,6 +171,8 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
 
         unitOfWork.Movies.Remove(movie);
         await unitOfWork.SaveChangesAsync(ct);
+
+        logger.MovieDeleted(id);
     }
 
     public Task<ActorResponse> AddActorToMovieAsync(
@@ -205,6 +214,8 @@ public sealed class MovieService(IUnitOfWork unitOfWork) : IMovieService
         var movieActor = createMovieActor(actor);
         unitOfWork.MovieActors.Add(movieActor);
         await unitOfWork.SaveChangesAsync(ct);
+
+        logger.ActorAddedToMovie(actorId, movieId);
 
         return movieActor.ToResponse();
     }

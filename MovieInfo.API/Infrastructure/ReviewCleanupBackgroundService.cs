@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MovieInfo.API.Infrastructure.Logging;
 using MovieInfo.Data.Context;
 using System;
 using System.Linq;
@@ -10,7 +11,9 @@ using System.Threading.Tasks;
 
 namespace MovieInfo.API.Infrastructure;
 
-public sealed class ReviewCleanupBackgroundService(IServiceScopeFactory scopeFactory, ILogger<ReviewCleanupBackgroundService> logger) : BackgroundService
+public sealed class ReviewCleanupBackgroundService(
+    IServiceScopeFactory scopeFactory,
+    ILogger<ReviewCleanupBackgroundService> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(10);
 
@@ -27,7 +30,7 @@ public sealed class ReviewCleanupBackgroundService(IServiceScopeFactory scopeFac
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "An error occurred while cleaning up reviews for movies older than 20 years.");
+                logger.ReviewCleanupFailed(ex);
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
@@ -35,7 +38,7 @@ public sealed class ReviewCleanupBackgroundService(IServiceScopeFactory scopeFac
 
     private async Task CleanupOldMovieReviewsAsync(CancellationToken ct)
     {
-        using var scope = scopeFactory.CreateScope();
+        await using var scope = scopeFactory.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MovieInfoDbContext>();
 
         var cutoffYear = DateTime.UtcNow.Year - 20;
@@ -66,9 +69,6 @@ public sealed class ReviewCleanupBackgroundService(IServiceScopeFactory scopeFac
         }
 
         await context.SaveChangesAsync(ct);
-        logger.LogInformation(
-            "Removed {RemovedCount} excess reviews from {MovieCount} movies older than 20 years.",
-            removedCount,
-            moviesWithExcessReviews.Count);
+        logger.ExcessReviewsRemoved(removedCount, moviesWithExcessReviews.Count);
     }
 }

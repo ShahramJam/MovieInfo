@@ -1,6 +1,8 @@
-﻿using MovieInfo.Core.Exceptions;
+﻿using Microsoft.Extensions.Logging;
+using MovieInfo.Core.Exceptions;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Service.Contracts;
+using MovieInfo.Services.Logging;
 using MovieInfo.Services.Mappings;
 using MovieInfo.Shared.DTOs.Paging;
 using MovieInfo.Shared.DTOs.Reviews;
@@ -10,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace MovieInfo.Services;
 
-public sealed class ReviewService(IUnitOfWork unitOfWork) : IReviewService
+public sealed class ReviewService(IUnitOfWork unitOfWork, ILogger<ReviewService> logger) : IReviewService
 {
     public async Task<PagedResult<ReviewResponse>> GetMovieReviewsAsync(
         int movieId,
@@ -54,6 +56,8 @@ public sealed class ReviewService(IUnitOfWork unitOfWork) : IReviewService
         unitOfWork.Reviews.Add(review);
         await unitOfWork.SaveChangesAsync(ct);
 
+        logger.ReviewCreated(review.Id, movieId, review.ReviewerName);
+
         return review.ToResponse();
     }
 
@@ -64,5 +68,7 @@ public sealed class ReviewService(IUnitOfWork unitOfWork) : IReviewService
 
         unitOfWork.Reviews.Remove(review);
         await unitOfWork.SaveChangesAsync(ct);
+
+        logger.ReviewDeleted(id);
     }
 }

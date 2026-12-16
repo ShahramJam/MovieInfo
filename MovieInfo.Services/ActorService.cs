@@ -1,6 +1,8 @@
-﻿using MovieInfo.Core.Exceptions;
+﻿using Microsoft.Extensions.Logging;
+using MovieInfo.Core.Exceptions;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Service.Contracts;
+using MovieInfo.Services.Logging;
 using MovieInfo.Services.Mappings;
 using MovieInfo.Shared.DTOs.Actors;
 using MovieInfo.Shared.DTOs.Paging;
@@ -9,7 +11,9 @@ using System.Threading.Tasks;
 
 namespace MovieInfo.Services;
 
-public sealed class ActorService(IUnitOfWork unitOfWork) : IActorService
+public sealed class ActorService(
+    IUnitOfWork unitOfWork,
+    ILogger<ActorService> logger) : IActorService
 {
     public async Task<PagedResult<ActorResponse>> GetActorsAsync(
         PaginationParams pagination,
@@ -33,6 +37,8 @@ public sealed class ActorService(IUnitOfWork unitOfWork) : IActorService
         unitOfWork.Actors.Add(actor);
         await unitOfWork.SaveChangesAsync(ct);
 
+        logger.ActorCreated(actor.Name, actor.Id);
+
         return actor.ToResponse();
     }
 
@@ -43,5 +49,7 @@ public sealed class ActorService(IUnitOfWork unitOfWork) : IActorService
 
         request.UpdateEntity(actor);
         await unitOfWork.SaveChangesAsync(ct);
+
+        logger.ActorUpdated(id);
     }
 }
