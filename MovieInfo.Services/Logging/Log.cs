@@ -73,4 +73,18 @@ internal static partial class Log
         Message = "Fetching movie with ID {MovieId} (WithActors={WithActors})")]
     public static partial void FetchingMovieById(this ILogger logger, int movieId, bool withActors);
 
+    // --- Auth Events (6000 - 6999) ---
+    [LoggerMessage(
+        EventId = 6001,
+        Level = LogLevel.Warning,
+        Message = "Failed login attempt for user '{Username}'")]
+    public static partial void LoginFailed(this ILogger logger, string username);
+
+    [LoggerMessage(
+        EventId = 6002,
+        Level = LogLevel.Information,
+        Message = "Issued JWT token for user '{Username}'")]
+    public static partial void TokenIssued(this ILogger logger, string username);
+
+
 }

@@ -45,14 +45,25 @@ public static class ApiVersioningExtensions
         })
         .AddOpenApi(options =>
         {
-            // 1. Document-level metadata & Controller tag descriptions
+            // 1. Document-level metadata, Security Schemes & Controller tag descriptions
             options.Document.AddDocumentTransformer((document, context, cancellationToken) =>
             {
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    Description = "Paste your JWT token here (without the 'Bearer ' prefix)."
+                };
+
                 document.Tags ??= new HashSet<OpenApiTag>();
 
                 var controllerSummaries = new Dictionary<string, string>
                 {
                     ["Actors"] = "Manages actor records and paginated actor listings.",
+                    ["Auth"] = "Handles user authentication and JWT token generation.",
                     ["Movies"] = "Manages movie records, detailed movie views, and movie-actor cast assignments.",
                     ["Reports"] = "Provides analytical reports and aggregated statistics for movies, actors, and genres.",
                     ["Reviews"] = "Manages user reviews associated with movies."
@@ -70,7 +81,7 @@ public static class ApiVersioningExtensions
                 return Task.CompletedTask;
             });
 
-            // 2. Operation transformer (Action XML comments, [FromQuery] properties, and error responses)
+            // 2. Operation transformer (Action XML comments, [FromQuery] properties, security & error responses)
             options.Document.AddOperationTransformer((operation, context, cancellationToken) =>
             {
                 XElement? memberElement = null;
@@ -147,7 +158,7 @@ public static class ApiVersioningExtensions
                     }
                 }
 
-                // Add 500 (and 401 on [Authorize] endpoints) using ProblemDetails
+                // Add 500 (and 401 + Bearer security requirement on [Authorize] endpoints) using ProblemDetails
                 operation.Responses ??= [];
                 var problemContent = new Dictionary<string, OpenApiMediaType>
                 {
@@ -163,12 +174,22 @@ public static class ApiVersioningExtensions
                     Content = problemContent
                 });
 
-                if (context.Description.ActionDescriptor.EndpointMetadata.OfType<IAuthorizeData>().Any())
+                var endpointMetadata = context.Description.ActionDescriptor.EndpointMetadata;
+                var hasAuthorize = endpointMetadata.OfType<IAuthorizeData>().Any();
+                var hasAllowAnonymous = endpointMetadata.OfType<IAllowAnonymous>().Any();
+
+                if (hasAuthorize && !hasAllowAnonymous)
                 {
                     operation.Responses.TryAdd("401", new OpenApiResponse
                     {
                         Description = "Unauthorized",
                         Content = problemContent
+                    });
+
+                    operation.Security ??= [];
+                    operation.Security.Add(new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
                     });
                 }
 
@@ -270,7 +291,9 @@ public static class ApiVersioningExtensions
         app.MapScalarApiReference(options =>
         {
             options.WithTitle("MovieInfo API")
-                   .WithTheme(ScalarTheme.BluePlanet);
+                   .WithTheme(ScalarTheme.BluePlanet)
+                   .AddPreferredSecuritySchemes("Bearer").EnablePersistentAuthentication();
+                   
 
             var provider = app.Services.GetRequiredService<IApiVersionDescriptionProvider>();
             foreach (var description in provider.ApiVersionDescriptions)
@@ -313,6 +336,7 @@ public static class ApiVersioningExtensions
         if (string.IsNullOrWhiteSpace(raw)) return null;
         return string.Join("\n", raw.Trim().Split('\n').Select(line => line.Trim()));
     }
+
 
     private static JsonValue ParseExampleNode(string raw, Type targetType)
     {

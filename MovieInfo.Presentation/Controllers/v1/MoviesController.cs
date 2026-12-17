@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.JsonPatch;
@@ -63,6 +64,7 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <response code="400">The request payload is invalid.</response>
     /// <response code="409">A movie with conflicting details already exists.</response>
     [HttpPost]
+    [Authorize]
     public async Task<CreatedAtRoute<MovieResponse>> CreateMovie(CreateMovieRequest request, CancellationToken ct = default)
     {
         var created = await services.Movies.CreateMovieAsync(request, ct);
@@ -80,6 +82,7 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <response code="404">No movie was found with the specified ID.</response>
     /// <response code="409">The update conflicts with an existing movie record.</response>
     [HttpPut("{id:int}")]
+    [Authorize]
     public async Task<NoContent> UpdateMovie(int id, UpdateMovieRequest request, CancellationToken ct = default)
     {
         await services.Movies.UpdateMovieAsync(id, request, ct);
@@ -106,6 +109,7 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <response code="404">No movie was found with the specified ID.</response>
     /// <response code="409">The patch operation resulted in a conflict.</response>
     [HttpPatch("{id:int}")]
+    [Authorize]
     public async Task<NoContent> PatchMovie(int id, [FromBody] JsonPatchDocument<PatchMovieDto> patchDoc, CancellationToken ct = default)
     {
         await services.Movies.PatchMovieAsync(id, patchDoc, ct);
@@ -120,6 +124,7 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <response code="204">The movie was successfully deleted.</response>
     /// <response code="404">No movie was found with the specified ID.</response>
     [HttpDelete("{id:int}")]
+    [Authorize]
     public async Task<NoContent> DeleteMovie(int id, CancellationToken ct = default)
     {
         await services.Movies.DeleteMovieAsync(id, ct);
@@ -137,6 +142,7 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <response code="404">No movie was found with the specified ID.</response>
     /// <response code="409">The actor is already assigned to this movie or conflicts with an existing record.</response>
     [HttpPost("{movieId:int}/actors")]
+    [Authorize]
     public async Task<CreatedAtRoute<ActorResponse>> AddActorToMovie(int movieId, AddMovieActorRequest request, CancellationToken ct = default)
     {
         var added = await services.Movies.AddActorToMovieAsync(movieId, request, ct);
@@ -155,6 +161,7 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <response code="404">Either the movie or the actor was not found.</response>
     /// <response code="409">The actor is already assigned to this movie.</response>
     [HttpPost("{movieId:int}/actors/{actorId:int}")]
+    [Authorize]
     public async Task<CreatedAtRoute<ActorResponse>> AddActorToMovie(int movieId, int actorId, AddMovieActorRoleRequest request, CancellationToken ct = default)
     {
         var added = await services.Movies.AddActorRoleToMovieAsync(movieId, actorId, request, ct);

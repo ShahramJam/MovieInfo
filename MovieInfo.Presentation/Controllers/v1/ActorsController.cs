@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -46,8 +47,10 @@ public class ActorsController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">Returns the newly created actor and its Location header.</response>
     /// <response code="400">The request payload is invalid.</response>
+    /// <response code="401">Authentication is required to create an actor.</response>
     /// <response code="409">An actor with conflicting details already exists.</response>
     [HttpPost]
+    [Authorize]
     public async Task<CreatedAtRoute<ActorResponse>> CreateActor(CreateActorRequest request, CancellationToken ct = default)
     {
         var created = await services.Actors.CreateActorAsync(request, ct);
@@ -62,9 +65,11 @@ public class ActorsController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The actor was successfully updated.</response>
     /// <response code="400">The request payload is invalid.</response>
+    /// <response code="401">Authentication is required to update an actor.</response>
     /// <response code="404">No actor was found with the specified ID.</response>
     /// <response code="409">The update conflicts with an existing actor record.</response>
     [HttpPut("{id:int}")]
+    [Authorize]
     public async Task<NoContent> UpdateActor(int id, UpdateActorRequest request, CancellationToken ct = default)
     {
         await services.Actors.UpdateActorAsync(id, request, ct);

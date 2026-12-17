@@ -33,6 +33,7 @@ namespace MovieInfo.API
             builder.Services.AddSqlServerPersistence(builder.Configuration);
             builder.Services.AddApplicationServices();
             builder.Services.AddHostedService<ReviewCleanupBackgroundService>();
+            builder.Services.AddJwtAuthentication(builder.Configuration);
 
             var app = builder.Build();
 

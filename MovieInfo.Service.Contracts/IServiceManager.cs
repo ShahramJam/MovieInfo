@@ -6,4 +6,5 @@ public interface IServiceManager
     IActorService Actors { get; }
     IReviewService Reviews { get; }
     IReportService Reports { get; }
+    IAuthService AuthService { get; }
 }
