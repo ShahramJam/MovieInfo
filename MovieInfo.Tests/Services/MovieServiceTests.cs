@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.Tests;
+namespace MovieInfo.Tests.Services;
 
 public class MovieServiceTests
 {

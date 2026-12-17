@@ -8,7 +8,7 @@ using MovieInfo.Shared.DTOs.Reviews;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace MovieInfo.Tests;
+namespace MovieInfo.Tests.Services;
 
 public class ReviewServiceTests
 {

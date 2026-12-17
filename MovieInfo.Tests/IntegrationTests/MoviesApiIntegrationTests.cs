@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using MovieInfo.Shared.DTOs.Auth;
 using MovieInfo.Shared.DTOs.Movies;
 using MovieInfo.Shared.DTOs.Paging;
 using System.Net;
@@ -6,6 +7,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MovieInfo.Tests.IntegrationTests;
@@ -25,6 +27,20 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
     {
         _client.Dispose();
         await _factory.DisposeAsync();
+    }
+
+    private async Task AuthenticateAsync(CancellationToken ct)
+    {
+        var loginResponse = await _client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest("admin", "Password123!"),
+            ct);
+
+        loginResponse.EnsureSuccessStatusCode();
+
+        var tokenResponse = await loginResponse.Content.ReadFromJsonAsync<TokenResponse>(ct);
+        _client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", tokenResponse!.AccessToken);
     }
 
     [Fact]
@@ -47,9 +63,31 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateMovie_WithoutToken_Returns401Unauthorized()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        // Arrange
+        var request = new CreateMovieRequest(
+            Title: "Unauthorized Movie",
+            Year: 2024,
+            Duration: 120,
+            DirectorId: 1,
+            CountryId: 1,
+            GenreIds: [1]);
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/v1/movies", request, ct);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateMovie_WhenTitleAlreadyExists_Returns409ConflictWithProblemDetails()
     {
         var ct = TestContext.Current.CancellationToken;
+        await AuthenticateAsync(ct);
 
         // Arrange ("The Matrix" is seeded by DbSeeder)
         var request = new CreateMovieRequest(
@@ -93,6 +131,7 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
     public async Task PatchMovie_WithValidJsonPatchDocument_UpdatesMovieAndDetails()
     {
         var ct = TestContext.Current.CancellationToken;
+        await AuthenticateAsync(ct);
 
         // Arrange
         var patchJson = """
