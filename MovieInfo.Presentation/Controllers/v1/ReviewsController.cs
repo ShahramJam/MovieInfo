@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -38,9 +39,11 @@ public class ReviewsController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">Returns the newly created review and its Location header.</response>
     /// <response code="400">The review payload is invalid.</response>
+    /// <response code="401">Authentication is required to submit a review.</response>
     /// <response code="404">No movie was found with the specified ID.</response>
     /// <response code="409">A conflicting review already exists for this movie.</response>
     [HttpPost("movies/{movieId:int}/reviews")]
+    [Authorize]
     public async Task<CreatedAtRoute<ReviewResponse>> CreateMovieReview(int movieId, CreateReviewRequest request, CancellationToken ct = default)
     {
         var created = await services.Reviews.CreateMovieReviewAsync(movieId, request, ct);
@@ -53,8 +56,10 @@ public class ReviewsController(IServiceManager services) : ControllerBase
     /// <param name="id" example="1">The unique identifier of the review to delete.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The review was successfully deleted.</response>
+    /// <response code="401">Authentication is required to delete a review.</response>
     /// <response code="404">No review was found with the specified ID.</response>
     [HttpDelete("reviews/{id:int}")]
+    [Authorize]
     public async Task<NoContent> DeleteReview(int id, CancellationToken ct = default)
     {
         await services.Reviews.DeleteReviewAsync(id, ct);
