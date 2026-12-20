@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
+using MovieInfo.Shared.Constants;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -28,6 +29,12 @@ public static class SeedDataExtensions
                 role: "Admin",
                 ct: cancellationToken);
         }
+
+        await identityService.AddClaimAsync(
+            userName: "admin",
+            claimType: CustomClaimTypes.CanDeleteMovies,
+            claimValue: "true",
+            ct: cancellationToken);
 
         if (await identityService.ValidateCredentialsAsync("user", "Password123!", cancellationToken) is null)
         {

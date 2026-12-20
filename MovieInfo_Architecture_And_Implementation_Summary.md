@@ -1,226 +1,87 @@
-# MovieInfo (.NET 10 Clean Architecture) — Implementation Summary
+# MovieInfo (.NET 10) — Clean Architecture, Logging, Identity & JWT Implementation Summary
 
-This document summarizes the **High-Performance Structured Logging (`[LoggerMessage]`)**, **JWT Authentication**, **Scalar/OpenAPI Bearer Integration**, and **Automated Testing** implemented across the `MovieInfo` solution.
+## 1. Architectural Overview
 
----
+The **MovieInfo** solution follows a Clean / Onion Architecture across layered projects:
 
-## 1. Architecture Overview
-
-- **`MovieInfo.Core`:** Domain entities, repository/UnitOfWork interfaces, strongly-typed options (`JwtSettings`), and custom `ApiException` hierarchy (`BadRequestException`, `NotFoundException`, `ConflictException`).
-- **`MovieInfo.Shared`:** Request/Response DTOs (`AuthDtos`, `MovieDtos`, `ActorDtos`, `ReviewDtos`) and pagination models.
-- **`MovieInfo.Service.Contracts` & `MovieInfo.Services`:** Business logic services (`MovieService`, `ActorService`, `ReviewService`, `ReportService`, `AuthService`), `ServiceManager` with `Lazy<T>` resolution, and zero-allocation `[LoggerMessage]` source generators (`Log.cs`).
-- **`MovieInfo.Presentation`:** Versioned API controllers (`v1`, `v2`) using `TypedResults` (`Ok<T>`, `CreatedAtRoute<T>`, `NoContent`), depending strictly on `IServiceManager`.
-- **`MovieInfo.API`:** Composition root (`Program.cs`), modular DI extensions (`Extensions/DI`), `GlobalExceptionHandler` (`IExceptionHandler`), `ReviewCleanupBackgroundService`, `AcceptHeaderMiddleware`, and Scalar + OpenAPI configuration.
-- **`MovieInfo.Tests`:** Unit tests, architectural boundary tests (`ArchitectureTests`), and `WebApplicationFactory` integration tests.
-
----
-
-## 2. Zero-Allocation Structured Logging (`[LoggerMessage]`)
-
-### `MovieInfo.Services/Logging/Log.cs`
-Centralized source-generated logging methods grouped by Event ID ranges (`1000s` Actors, `2000s` Movies, `3000s` Reviews, `6000s` Auth):
-
-```csharp
-using Microsoft.Extensions.Logging;
-
-namespace MovieInfo.Services.Logging;
-
-internal static partial class Log
-{
-    // --- Actor Events (1000 - 1999) ---
-    [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Created actor '{ActorName}' with ID {ActorId}")]
-    public static partial void ActorCreated(this ILogger logger, string actorName, int actorId);
-
-    [LoggerMessage(EventId = 1002, Level = LogLevel.Information, Message = "Updated actor with ID {ActorId}")]
-    public static partial void ActorUpdated(this ILogger logger, int actorId);
-
-    // --- Movie Events (2000 - 2999) ---
-    [LoggerMessage(EventId = 2001, Level = LogLevel.Information, Message = "Created movie '{MovieTitle}' with ID {MovieId}")]
-    public static partial void MovieCreated(this ILogger logger, string movieTitle, int movieId);
-
-    [LoggerMessage(EventId = 2002, Level = LogLevel.Information, Message = "Updated movie '{MovieTitle}' with ID {MovieId}")]
-    public static partial void MovieUpdated(this ILogger logger, string movieTitle, int movieId);
-
-    [LoggerMessage(EventId = 2003, Level = LogLevel.Information, Message = "Patched movie '{MovieTitle}' with ID {MovieId}")]
-    public static partial void MoviePatched(this ILogger logger, string movieTitle, int movieId);
-
-    [LoggerMessage(EventId = 2004, Level = LogLevel.Information, Message = "Deleted movie with ID {MovieId}")]
-    public static partial void MovieDeleted(this ILogger logger, int movieId);
-
-    [LoggerMessage(EventId = 2005, Level = LogLevel.Information, Message = "Associated actor ID {ActorId} with movie ID {MovieId}")]
-    public static partial void ActorAddedToMovie(this ILogger logger, int actorId, int movieId);
-
-    [LoggerMessage(EventId = 2006, Level = LogLevel.Debug, Message = "Fetching movies with query parameters: PageNumber={PageNumber}, PageSize={PageSize}")]
-    public static partial void FetchingMovies(this ILogger logger, int pageNumber, int pageSize);
-
-    // --- Review Events (3000 - 3999) ---
-    [LoggerMessage(EventId = 3001, Level = LogLevel.Information, Message = "Created review ID {ReviewId} for movie ID {MovieId} by '{ReviewerName}'")]
-    public static partial void ReviewCreated(this ILogger logger, int reviewId, int movieId, string reviewerName);
-
-    [LoggerMessage(EventId = 3002, Level = LogLevel.Information, Message = "Deleted review with ID {ReviewId}")]
-    public static partial void ReviewDeleted(this ILogger logger, int reviewId);
-
-    // --- Auth Events (6000 - 6999) ---
-    [LoggerMessage(EventId = 6001, Level = LogLevel.Warning, Message = "Failed login attempt for user '{Username}'")]
-    public static partial void LoginFailed(this ILogger logger, string username);
-
-    [LoggerMessage(EventId = 6002, Level = LogLevel.Information, Message = "Issued JWT token for user '{Username}'")]
-    public static partial void TokenIssued(this ILogger logger, string username);
-}
-```
-
-### `MovieInfo.API/Infrastructure/Logging/ApiLog.cs`
-API-layer source-generated logging (`3500s` Middleware, `4000s` Background Service, `5000s` Exception Handling & Startup):
-
-```csharp
-using Microsoft.Extensions.Logging;
-using System;
-
-namespace MovieInfo.API.Infrastructure.Logging;
-
-internal static partial class ApiLog
-{
-    [LoggerMessage(EventId = 3501, Level = LogLevel.Warning, Message = "Rejected request to {Method} {Path} due to unsupported Accept header: {AcceptHeader}")]
-    public static partial void UnsupportedAcceptHeader(this ILogger logger, string method, string path, string acceptHeader);
-
-    [LoggerMessage(EventId = 4001, Level = LogLevel.Information, Message = "Removed {RemovedCount} excess reviews from {MovieCount} movies older than 20 years.")]
-    public static partial void ExcessReviewsRemoved(this ILogger logger, int removedCount, int movieCount);
-
-    [LoggerMessage(EventId = 4002, Level = LogLevel.Error, Message = "An error occurred while cleaning up reviews for movies older than 20 years.")]
-    public static partial void ReviewCleanupFailed(this ILogger logger, Exception exception);
-
-    [LoggerMessage(EventId = 5001, Level = LogLevel.Warning, Message = "Handled API exception: {ExceptionType} - {Message}")]
-    public static partial void HandledApiException(this ILogger logger, string exceptionType, string message);
-
-    [LoggerMessage(EventId = 5002, Level = LogLevel.Error, Message = "Unhandled exception occurred: {Message}")]
-    public static partial void UnhandledException(this ILogger logger, Exception exception, string message);
-
-    [LoggerMessage(EventId = 5003, Level = LogLevel.Information, Message = "MovieInfo API starting in environment: {EnvironmentName}")]
-    public static partial void ApplicationStarting(this ILogger logger, string environmentName);
-}
-```
-
-### `appsettings.Development.json`
-Enable `Debug` level specifically for `MovieInfo` namespaces during development:
-
-```json
-{
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning",
-      "MovieInfo": "Debug"
-    }
-  }
-}
-```
-
-> **Tip (Analyzer CA1873):** Avoid evaluating property getters or `.Trim()` inside log calls unless guarded with `if (logger.IsEnabled(LogLevel.Information))`.
+* **`MovieInfo.Shared`**: Data Transfer Objects (DTOs), query/pagination parameters, and shared request/response records (`AuthDtos`, `MovieDtos`, `ActorDtos`, `ReviewDtos`, `ReportDtos`).
+* **`MovieInfo.Core`**: Domain entities (`Movie`, `Actor`, `Review`, `Director`, `Country`, `Genre`, `MovieDetails`, `MovieActor`), repository & Identity abstractions (`IUnitOfWork`, `IIdentityService`), `JwtSettings` options, and custom domain exceptions (`NotFoundException`, `BadRequestException`, `ConflictException`). Zero outer-layer dependencies.
+* **`MovieInfo.Service.Contracts`**: Application service interfaces (`IServiceManager`, `IMovieService`, `IActorService`, `IReviewService`, `IReportService`, `IAuthService`).
+* **`MovieInfo.Services`**: Business logic implementations (`MovieService`, `ActorService`, `ReviewService`, `ReportService`, `AuthService`) using `IUnitOfWork`, `IIdentityService`, and zero-allocation `[LoggerMessage]` source generators (`Log.cs`).
+* **`MovieInfo.Data`**: EF Core persistence (`MovieInfoDbContext : IdentityDbContext<ApplicationUser>`), `ApplicationUser`, `IdentityService` (`UserManager<ApplicationUser>` / `RoleManager<IdentityRole>`), repository implementations, `UnitOfWork`, and `DbSeeder`.
+* **`MovieInfo.Presentation`**: Versioned REST controllers (`v1` / `v2`) returning strongly-typed `TypedResults`, assembly-level `MovieInfoApiConventions`, and role-based `[Authorize]` policies. Controllers depend **strictly** on `IServiceManager`.
+* **`MovieInfo.API`**: Composition root (`Program.cs`), modular DI extensions (`PersistenceExtensions`, `ServiceExtensions`, `AuthenticationExtensions`, `ApiVersioningExtensions`, `SeedDataExtensions`, `LazyRegistrationExtensions`), `GlobalExceptionHandler` (`IExceptionHandler`), `AcceptHeaderMiddleware`, and `ReviewCleanupBackgroundService`.
+* **`MovieInfo.Tests`**: Architectural boundary tests (`ArchitectureTests`), unit tests (`MovieServiceTests`, `ReviewServiceTests`, `AuthServiceTests`, `GlobalExceptionHandlerTests`), and end-to-end integration tests (`MoviesApiIntegrationTests`, `AuthApiIntegrationTests`) powered by `MovieInfoWebApplicationFactory`.
 
 ---
 
-## 3. JWT Authentication & Authorization
+## 2. High-Performance Logging (`[LoggerMessage]`)
 
-### Strongly-Typed Options (`MovieInfo.Core/Options/JwtSettings.cs`)
-```csharp
-namespace MovieInfo.Core.Options;
+To achieve zero-allocation structured logging and eliminate `CA1873` warnings:
 
-public sealed class JwtSettings
-{
-    public const string SectionName = "JwtSettings";
-
-    public string Secret { get; init; } = string.Empty;
-    public string Issuer { get; init; } = string.Empty;
-    public string Audience { get; init; } = string.Empty;
-    public int ExpiresInMinutes { get; init; } = 60;
-}
-```
-
-### DI Configuration (`MovieInfo.API/Extensions/DI/AuthenticationExtensions.cs`)
-```csharp
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
-using MovieInfo.Core.Options;
-using System;
-using System.Text;
-
-namespace MovieInfo.API.Extensions.DI;
-
-public static class AuthenticationExtensions
-{
-    public static IServiceCollection AddJwtAuthentication(
-        this IServiceCollection services,
-        IConfiguration configuration)
-    {
-        var jwtSection = configuration.GetSection(JwtSettings.SectionName);
-
-        services.AddOptions<JwtSettings>()
-            .Bind(jwtSection)
-            .Validate(
-                settings => !string.IsNullOrWhiteSpace(settings.Secret)
-                            && Encoding.UTF8.GetByteCount(settings.Secret) >= 32,
-                "JwtSettings:Secret must be at least 32 bytes (256 bits) long.")
-            .Validate(settings => !string.IsNullOrWhiteSpace(settings.Issuer), "JwtSettings:Issuer must be configured.")
-            .Validate(settings => !string.IsNullOrWhiteSpace(settings.Audience), "JwtSettings:Audience must be configured.")
-            .ValidateOnStart();
-
-        var jwtSettings = jwtSection.Get<JwtSettings>()
-            ?? throw new InvalidOperationException($"Configuration section '{JwtSettings.SectionName}' not found.");
-
-        var key = Encoding.UTF8.GetBytes(jwtSettings.Secret);
-
-        services.AddAuthentication(options =>
-        {
-            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-        })
-        .AddJwtBearer(options =>
-        {
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidateAudience = true,
-                ValidateLifetime = true,
-                ValidateIssuerSigningKey = true,
-                ValidIssuer = jwtSettings.Issuer,
-                ValidAudience = jwtSettings.Audience,
-                IssuerSigningKey = new SymmetricSecurityKey(key)
-            };
-        });
-
-        services.AddAuthorization();
-
-        return services;
-    }
-}
-```
-
-### Auth DTOs & Controller (`TypedResults`)
-- **`MovieInfo.Shared/DTOs/Auth/AuthDtos.cs`:**
-  ```csharp
-  namespace MovieInfo.Shared.DTOs.Auth;
-
-  public sealed record LoginRequest(string Username, string Password);
-  public sealed record TokenResponse(string AccessToken, DateTime ExpiresAtUtc);
-  public sealed record CurrentUserResponse(string Message);
-  ```
-- **`AuthController`:** Uses `IServiceManager` (preserving `ArchitectureTests`), `[AllowAnonymous]` on `POST /api/v1/auth/login`, and `[Authorize]` on `GET /api/v1/auth/me`.
-- **Protected Write Endpoints:** `[Authorize]` is applied to mutating actions (`POST`, `PUT`, `PATCH`, `DELETE`) in `MoviesController`, `ActorsController`, and `ReviewsController`, while `GET` endpoints remain public.
+* **`MovieInfo.Services/Logging/Log.cs`**: Centralizes source-generated `partial` extension methods on `ILogger` grouped by Event ID ranges:
+  * `1000–1999`: Actor events (`ActorCreated`, `ActorUpdated`)
+  * `2000–2999`: Movie events (`MovieCreated`, `MovieUpdated`, `MoviePatched`, `MovieDeleted`, `ActorAddedToMovie`, `FetchingMovies`, `FetchingMovieById`)
+  * `3000–3999`: Review events (`ReviewCreated`, `ReviewDeleted`)
+  * `6000–6999`: Authentication events (`LoginFailed`, `TokenIssued`)
+* **`MovieInfo.API/Infrastructure/Logging/ApiLog.cs`**: Centralizes API infrastructure events:
+  * `3500–3999`: Middleware events (`UnsupportedAcceptHeader`)
+  * `4000–4999`: Background worker events (`ExcessReviewsRemoved`, `ReviewCleanupFailed`)
+  * `5000–5999`: Exception & lifecycle events (`HandledApiException`, `UnhandledException`, `ApplicationStarting`)
+* **Environment Log Levels**: `appsettings.Development.json` sets `"MovieInfo": "Debug"` while keeping `"Default": "Information"` in `appsettings.json`.
 
 ---
 
-## 4. Scalar & OpenAPI Bearer Integration
+## 3. ASP.NET Core Identity & Database Seeding
 
-In `MovieInfo.API/Extensions/DI/ApiVersioningExtensions.cs`:
-1. **Document Transformer:** Registers `SecuritySchemes["Bearer"]` (`Type = SecuritySchemeType.Http`, `Scheme = "bearer"`, `BearerFormat = "JWT"`).
-2. **Operation Transformer:** Checks `IAuthorizeData` (and `!IAllowAnonymous`) to add `401 Unauthorized` responses and attach `new OpenApiSecuritySchemeReference("Bearer", context.Document)`.
-3. **Scalar UI:** Calls `.AddPreferredSecuritySchemes("Bearer")` and `.EnablePersistentAuthentication()` so tokens persist across requests and refreshes.
+User accounts, roles, and password hashes are persisted in SQL Server via ASP.NET Core Identity while keeping `MovieInfo.Core` persistence-ignorant:
+
+* **`MovieInfo.Core/Interfaces/IIdentityService.cs`**: Defines `CreateUserAsync`, `ValidateCredentialsAsync`, `FindByIdAsync`, `IdentityUserInfo`, and `IdentityOperationResult`.
+* **`MovieInfo.Data/Identity/ApplicationUser.cs`**: Extends `IdentityUser` with `public string? DisplayName { get; set; }`.
+* **`MovieInfo.Data/Context/MovieInfoDbContext.cs`**: Inherits from `IdentityDbContext<ApplicationUser>` to map `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, and related Identity tables.
+* **`MovieInfo.Data/Identity/IdentityService.cs`**: Wraps `UserManager<ApplicationUser>` and `RoleManager<IdentityRole>` to create users, ensure roles exist, assign roles, and verify passwords.
+* **`MovieInfo.API/Extensions/DI/PersistenceExtensions.cs`**: Registers `AddIdentityCore<ApplicationUser>()`, `AddRoles<IdentityRole>()`, `AddEntityFrameworkStores<MovieInfoDbContext>()`, and `AddScoped<IIdentityService, IdentityService>()`.
+* **`MovieInfo.API/Extensions/DI/SeedDataExtensions.cs`**: Runs `MigrateAsync` at startup and idempotently seeds two default accounts:
+  * **Admin:** `admin` (`admin@movieinfo.local` / `Password123!`, role `"Admin"`)
+  * **User:** `user` (`user@movieinfo.local` / `Password123!`, role `"User"`)
 
 ---
 
-## 5. Testing Summary (`MovieInfo.Tests`)
+## 4. JWT Authentication & Role-Based Authorization
 
-- **Unit Tests (`MovieServiceTests`, `ReviewServiceTests`, `AuthServiceTests`):** Pass `NullLogger<T>.Instance` into service constructors; verify JWT claim generation (`ClaimTypes.Name`, `ClaimTypes.Role`, `Issuer`, `Audience`) and `UnauthorizedAccessException` on invalid credentials.
-- **Integration Tests (`MoviesApiIntegrationTests`, `AuthApiIntegrationTests`):** Uses `MovieInfoWebApplicationFactory` with EF Core `InMemoryDatabase` and `DbSeeder`; authenticates write requests via `/api/v1/auth/login` and verifies `401 Unauthorized` when tokens are omitted.
+* **Configuration (`JwtSettings`)**: Bound via `IOptions<JwtSettings>` and validated at startup with `ValidateOnStart()` (enforcing a 32+ byte signing secret, issuer, and audience).
+* **Authentication Pipeline (`AuthenticationExtensions.cs`)**: Configures `JwtBearerDefaults.AuthenticationScheme` validating `Issuer`, `Audience`, `Lifetime`, and `IssuerSigningKey`.
+* **Auth Endpoints (`AuthController.cs`)**:
+  * `POST /api/v1/auth/register` (`[AllowAnonymous]`): Registers a new user with the `"User"` role and returns `201 Created` with `TokenResponse`.
+  * `POST /api/v1/auth/login` (`[AllowAnonymous]`): Validates credentials and issues a signed JWT containing `Sub`, `NameIdentifier`, `Name`, `Email`, `Jti`, and `Role` claims.
+  * `GET /api/v1/auth/me` (`[Authorize]`): Returns `CurrentUserResponse` for any authenticated user.
+* **Endpoint Authorization Matrix**:
+  * **Public (`GET`)**: `MoviesController`, `ActorsController`, `ReviewsController`, and `ReportsController` allow anonymous read access.
+  * **Authenticated Users (`[Authorize]`)**: `POST /api/v1/movies/{movieId}/reviews` allows any logged-in `"User"` or `"Admin"` to submit reviews.
+  * **Administrators Only (`[Authorize(Roles = "Admin")]`)**:
+    * `MoviesController`: `CreateMovie` (`POST`), `UpdateMovie` (`PUT`), `PatchMovie` (`PATCH`), `DeleteMovie` (`DELETE`), and both `AddActorToMovie` (`POST`) endpoints.
+    * `ActorsController`: `CreateActor` (`POST`) and `UpdateActor` (`PUT`).
+    * `ReviewsController`: `DeleteReview` (`DELETE`).
+
+---
+
+## 5. OpenAPI, Assembly Conventions & Scalar Integration
+
+* **Assembly-Level Conventions (`MovieInfoApiConventions.cs`)**: Applies `[assembly: ApiConventionType(typeof(MovieInfoApiConventions))]` across `MovieInfo.Presentation` so standard `400`, `404`, and `409` `ProblemDetails` responses are automatically inferred by action prefix.
+* **Scalar UI (`ApiVersioningExtensions.cs`)**:
+  * Registers the `Bearer` HTTP JWT security scheme in OpenAPI `Components.SecuritySchemes`.
+  * Operation transformer inspects `IAuthorizeData` (and `IAllowAnonymous`) to attach `401 Unauthorized` responses and the `Bearer` security requirement to protected endpoints.
+  * Enables `.AddPreferredSecuritySchemes("Bearer")` and `.EnablePersistentAuthentication()` so tokens persist across browser refreshes.
+
+---
+
+## 6. Automated Test Suite (`MovieInfo.Tests`)
+
+* **`ArchitectureTests.cs`**: Verifies forbidden project references, ensures controllers depend strictly on `IServiceManager`, and isolates `Core`, `Services`, `Data`, and `Presentation`.
+* **Unit Tests**:
+  * `AuthServiceTests.cs`: Tests `LoginAsync` and `RegisterAsync` JWT claims, invalid login `UnauthorizedAccessException`, and duplicate registration `BadRequestException`.
+  * `MovieServiceTests.cs`, `ReviewServiceTests.cs`, `GlobalExceptionHandlerTests.cs`: Use `NullLogger<T>.Instance` and `Moq` to verify domain rules and HTTP status code mappings.
+* **Integration Tests (`MovieInfoWebApplicationFactory.cs`)**:
+  * Uses an isolated EF Core `InMemoryDatabase` seeded with `DbSeeder` plus both `"admin"` and `"user"` Identity accounts.
+  * `AuthApiIntegrationTests.cs`: Verifies `/login` (`200` / `401`) and `/me` (`401` / `200`).
+  * `MoviesApiIntegrationTests.cs`: Verifies public `GET` pagination, unauthenticated `401 Unauthorized`, non-admin `"User"` `403 Forbidden` on `POST` and `DELETE`, and `"Admin"` `409 Conflict` / `204 No Content` flows.

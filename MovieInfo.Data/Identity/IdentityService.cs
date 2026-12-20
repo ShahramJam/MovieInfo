@@ -1,6 +1,8 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using MovieInfo.Core.Interfaces;
+using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -57,8 +59,7 @@ public sealed class IdentityService(
         if (user is null || !await userManager.CheckPasswordAsync(user, password))
             return null;
 
-        var roles = await userManager.GetRolesAsync(user);
-        return new IdentityUserInfo(user.Id, user.UserName ?? string.Empty, user.Email, [.. roles]);
+        return await BuildUserInfoAsync(user);
     }
 
     public async Task<IdentityUserInfo?> FindByIdAsync(string userId, CancellationToken ct = default)
@@ -66,7 +67,39 @@ public sealed class IdentityService(
         var user = await userManager.FindByIdAsync(userId);
         if (user is null) return null;
 
+        return await BuildUserInfoAsync(user);
+    }
+
+    public async Task AddClaimAsync(
+        string userName,
+        string claimType,
+        string claimValue,
+        CancellationToken ct = default)
+    {
+        var user = await userManager.FindByNameAsync(userName);
+        if (user is null) return;
+
+        var existingClaims = await userManager.GetClaimsAsync(user);
+        if (!existingClaims.Any(c => c.Type == claimType && c.Value == claimValue))
+        {
+            await userManager.AddClaimAsync(user, new Claim(claimType, claimValue));
+        }
+    }
+
+    private async Task<IdentityUserInfo> BuildUserInfoAsync(ApplicationUser user)
+    {
         var roles = await userManager.GetRolesAsync(user);
-        return new IdentityUserInfo(user.Id, user.UserName ?? string.Empty, user.Email, [.. roles]);
+        var claims = await userManager.GetClaimsAsync(user);
+
+        var claimDict = claims
+            .GroupBy(c => c.Type)
+            .ToDictionary(g => g.Key, g => g.Last().Value);
+
+        return new IdentityUserInfo(
+            user.Id,
+            user.UserName ?? string.Empty,
+            user.Email,
+            [.. roles],
+            claimDict);
     }
 }

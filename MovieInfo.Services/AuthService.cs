@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using MovieInfo.Core.Exceptions;
@@ -84,6 +84,14 @@ public sealed class AuthService(
         foreach (var role in user.Roles)
         {
             claims.Add(new Claim(ClaimTypes.Role, role));
+        }
+
+        if (user.Claims is not null)
+        {
+            foreach (var (type, value) in user.Claims)
+            {
+                claims.Add(new Claim(type, value));
+            }
         }
 
         var token = new JwtSecurityToken(

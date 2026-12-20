@@ -10,6 +10,7 @@ using MovieInfo.API;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
 using MovieInfo.Data.Seed;
+using MovieInfo.Shared.Constants;
 using System;
 using System.Threading.Tasks;
 
@@ -51,16 +52,27 @@ public sealed class MovieInfoWebApplicationFactory : WebApplicationFactory<Progr
 
         var identityService = scope.ServiceProvider.GetRequiredService<IIdentityService>();
 
-        await identityService.CreateUserAsync(
-            userName: "admin",
-            email: "admin@movieinfo.local",
-            password: "Password123!",
-            role: "Admin");
+        if (await identityService.ValidateCredentialsAsync("admin", "Password123!") is null)
+        {
+            await identityService.CreateUserAsync(
+                userName: "admin",
+                email: "admin@movieinfo.local",
+                password: "Password123!",
+                role: "Admin");
+        }
 
-        await identityService.CreateUserAsync(
-            userName: "user",
-            email: "user@movieinfo.local",
-            password: "Password123!",
-            role: "User");
+        await identityService.AddClaimAsync(
+            userName: "admin",
+            claimType: CustomClaimTypes.CanDeleteMovies,
+            claimValue: "true");
+
+        if (await identityService.ValidateCredentialsAsync("user", "Password123!") is null)
+        {
+            await identityService.CreateUserAsync(
+                userName: "user",
+                email: "user@movieinfo.local",
+                password: "Password123!",
+                role: "User");
+        }
     }
 }

@@ -1,17 +1,17 @@
-﻿using System.Threading;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace MovieInfo.Core.Interfaces;
+
+public sealed record IdentityOperationResult(bool Succeeded, IReadOnlyList<string> Errors);
 
 public sealed record IdentityUserInfo(
     string Id,
     string UserName,
     string? Email,
-    string[] Roles);
-
-public sealed record IdentityOperationResult(
-    bool Succeeded,
-    string[] Errors);
+    IReadOnlyList<string> Roles,
+    IReadOnlyDictionary<string, string>? Claims = null);
 
 public interface IIdentityService
 {
@@ -27,7 +27,11 @@ public interface IIdentityService
         string password,
         CancellationToken ct = default);
 
-    Task<IdentityUserInfo?> FindByIdAsync(
-        string userId,
+    Task<IdentityUserInfo?> FindByIdAsync(string userId, CancellationToken ct = default);
+
+    Task AddClaimAsync(
+        string userName,
+        string claimType,
+        string claimValue,
         CancellationToken ct = default);
 }
