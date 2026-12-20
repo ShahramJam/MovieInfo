@@ -1,6 +1,9 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using MovieInfo.Presentation;
+
+[assembly: ApiConventionType(typeof(MovieInfoApiConventions))]
 
 namespace MovieInfo.Presentation;
 

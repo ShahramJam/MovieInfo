@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using MovieInfo.Core.Interfaces;
 using MovieInfo.Shared.DTOs.Auth;
 using MovieInfo.Shared.DTOs.Movies;
 using MovieInfo.Shared.DTOs.Paging;
@@ -29,11 +31,11 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
         await _factory.DisposeAsync();
     }
 
-    private async Task AuthenticateAsync(CancellationToken ct)
+    private async Task AuthenticateAsync(string username, string password, CancellationToken ct)
     {
         var loginResponse = await _client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new LoginRequest("admin", "Password123!"),
+            new LoginRequest(username, password),
             ct);
 
         loginResponse.EnsureSuccessStatusCode();
@@ -84,10 +86,86 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateMovie_WithNonAdminUserToken_Returns403Forbidden()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await AuthenticateAsync("user", "Password123!", ct);
+
+        // Arrange
+        var request = new CreateMovieRequest(
+            Title: "Forbidden Movie",
+            Year: 2024,
+            Duration: 120,
+            DirectorId: 1,
+            CountryId: 1,
+            GenreIds: [1]);
+
+        // Act
+        var response = await _client.PostAsJsonAsync("/api/v1/movies", request, ct);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteMovie_WithNonAdminUserToken_Returns403Forbidden()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await AuthenticateAsync("user", "Password123!", ct);
+
+        // Act
+        var response = await _client.DeleteAsync("/api/v1/movies/1", ct);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteMovie_WithAdminMissingCanDeleteMoviesClaim_Returns403Forbidden()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        // Arrange: Create an Admin user without the CanDeleteMovies = "true" claim
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var identityService = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+            var createResult = await identityService.CreateUserAsync(
+                userName: "limitedadmin",
+                email: "limitedadmin@movieinfo.local",
+                password: "Password123!",
+                role: "Admin",
+                ct: ct);
+
+            Assert.True(createResult.Succeeded);
+        }
+
+        await AuthenticateAsync("limitedadmin", "Password123!", ct);
+
+        // Act
+        var response = await _client.DeleteAsync("/api/v1/movies/1", ct);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteMovie_WithAdminHavingCanDeleteMoviesClaim_Returns204NoContent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await AuthenticateAsync("admin", "Password123!", ct);
+
+        // Act
+        var response = await _client.DeleteAsync("/api/v1/movies/1", ct);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateMovie_WhenTitleAlreadyExists_Returns409ConflictWithProblemDetails()
     {
         var ct = TestContext.Current.CancellationToken;
-        await AuthenticateAsync(ct);
+        await AuthenticateAsync("admin", "Password123!", ct);
 
         // Arrange ("The Matrix" is seeded by DbSeeder)
         var request = new CreateMovieRequest(
@@ -131,7 +209,7 @@ public sealed class MoviesApiIntegrationTests : IAsyncLifetime
     public async Task PatchMovie_WithValidJsonPatchDocument_UpdatesMovieAndDetails()
     {
         var ct = TestContext.Current.CancellationToken;
-        await AuthenticateAsync(ct);
+        await AuthenticateAsync("admin", "Password123!", ct);
 
         // Arrange
         var patchJson = """

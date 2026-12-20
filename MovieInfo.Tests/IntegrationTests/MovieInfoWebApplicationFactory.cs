@@ -1,13 +1,16 @@
-﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MovieInfo.API;
+using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
 using MovieInfo.Data.Seed;
+using MovieInfo.Shared.Constants;
 using System;
 using System.Threading.Tasks;
 
@@ -35,6 +38,7 @@ public sealed class MovieInfoWebApplicationFactory : WebApplicationFactory<Progr
             services.AddDbContext<MovieInfoDbContext>(options =>
                 options
                     .UseInMemoryDatabase(_dbName)
+                    .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                     .UseSeeding(DbSeeder.Seed)
                     .UseAsyncSeeding(DbSeeder.SeedAsync));
         });
@@ -45,5 +49,30 @@ public sealed class MovieInfoWebApplicationFactory : WebApplicationFactory<Progr
         using var scope = Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<MovieInfoDbContext>();
         await context.Database.EnsureCreatedAsync();
+
+        var identityService = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+
+        if (await identityService.ValidateCredentialsAsync("admin", "Password123!") is null)
+        {
+            await identityService.CreateUserAsync(
+                userName: "admin",
+                email: "admin@movieinfo.local",
+                password: "Password123!",
+                role: "Admin");
+        }
+
+        await identityService.AddClaimAsync(
+            userName: "admin",
+            claimType: CustomClaimTypes.CanDeleteMovies,
+            claimValue: "true");
+
+        if (await identityService.ValidateCredentialsAsync("user", "Password123!") is null)
+        {
+            await identityService.CreateUserAsync(
+                userName: "user",
+                email: "user@movieinfo.local",
+                password: "Password123!",
+                role: "User");
+        }
     }
 }

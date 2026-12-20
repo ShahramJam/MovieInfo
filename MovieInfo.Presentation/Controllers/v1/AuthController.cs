@@ -43,4 +43,22 @@ public class AuthController(IServiceManager services) : ControllerBase
         var userName = User.FindFirst(ClaimTypes.Name)?.Value ?? "Unknown";
         return TypedResults.Ok(new CurrentUserResponse($"Grattis {userName}, du har nått en skyddad endpoint!"));
     }
+
+    /// <summary>
+    /// Registers a new user and issues a signed JWT access token.
+    /// </summary>
+    /// <param name="request">The registration details.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="201">Returns the generated JWT access token and expiration timestamp.</response>
+    /// <response code="400">The provided registration details are invalid.</response>
+    [HttpPost("register")]
+    [AllowAnonymous]
+    public async Task<Created<TokenResponse>> Register(
+        [FromBody] RegisterRequest request,
+        CancellationToken ct = default)
+    {
+        var result = await services.AuthService.RegisterAsync(request, ct);
+        return TypedResults.Created("/api/v1/auth/me", result);
+    }
+
 }

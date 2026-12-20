@@ -18,7 +18,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace MovieInfo.Services;
- 
+
 public sealed class MovieService(IUnitOfWork unitOfWork, ILogger<MovieService> logger) : IMovieService
 {
     private sealed record MovieRelations(

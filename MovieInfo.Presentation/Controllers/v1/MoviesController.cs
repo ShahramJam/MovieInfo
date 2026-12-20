@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.JsonPatch;
 using Microsoft.AspNetCore.Mvc;
 using MovieInfo.Service.Contracts;
+using MovieInfo.Shared.Constants;
 using MovieInfo.Shared.DTOs.Actors;
 using MovieInfo.Shared.DTOs.MovieActors;
 using MovieInfo.Shared.DTOs.Movies;
@@ -62,9 +63,11 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">Returns the newly created movie and its Location header.</response>
     /// <response code="400">The request payload is invalid.</response>
+    /// <response code="401">Authentication is required.</response>
+    /// <response code="403">Forbidden - Admin role is required.</response>
     /// <response code="409">A movie with conflicting details already exists.</response>
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     public async Task<CreatedAtRoute<MovieResponse>> CreateMovie(CreateMovieRequest request, CancellationToken ct = default)
     {
         var created = await services.Movies.CreateMovieAsync(request, ct);
@@ -79,10 +82,12 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The movie was successfully updated.</response>
     /// <response code="400">The request payload is invalid.</response>
+    /// <response code="401">Authentication is required.</response>
+    /// <response code="403">Forbidden - Admin role is required.</response>
     /// <response code="404">No movie was found with the specified ID.</response>
     /// <response code="409">The update conflicts with an existing movie record.</response>
     [HttpPut("{id:int}")]
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     public async Task<NoContent> UpdateMovie(int id, UpdateMovieRequest request, CancellationToken ct = default)
     {
         await services.Movies.UpdateMovieAsync(id, request, ct);
@@ -106,10 +111,12 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The movie was successfully patched.</response>
     /// <response code="400">The patch document is malformed or targets an invalid path.</response>
+    /// <response code="401">Authentication is required.</response>
+    /// <response code="403">Forbidden - Admin role is required.</response>
     /// <response code="404">No movie was found with the specified ID.</response>
     /// <response code="409">The patch operation resulted in a conflict.</response>
     [HttpPatch("{id:int}")]
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     public async Task<NoContent> PatchMovie(int id, [FromBody] JsonPatchDocument<PatchMovieDto> patchDoc, CancellationToken ct = default)
     {
         await services.Movies.PatchMovieAsync(id, patchDoc, ct);
@@ -122,9 +129,11 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <param name="id" example="1">The unique identifier of the movie to delete.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The movie was successfully deleted.</response>
+    /// <response code="401">Authentication is required.</response>
+    /// <response code="403">Forbidden - CanDeleteMovies policy (Admin role and CanDeleteMovies claim) is required.</response>
     /// <response code="404">No movie was found with the specified ID.</response>
     [HttpDelete("{id:int}")]
-    [Authorize]
+    [Authorize(Policy = AuthPolicies.CanDeleteMovies)]
     public async Task<NoContent> DeleteMovie(int id, CancellationToken ct = default)
     {
         await services.Movies.DeleteMovieAsync(id, ct);
@@ -139,10 +148,12 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">Returns the newly created and assigned actor.</response>
     /// <response code="400">The request payload is invalid.</response>
+    /// <response code="401">Authentication is required.</response>
+    /// <response code="403">Forbidden - Admin role is required.</response>
     /// <response code="404">No movie was found with the specified ID.</response>
     /// <response code="409">The actor is already assigned to this movie or conflicts with an existing record.</response>
     [HttpPost("{movieId:int}/actors")]
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     public async Task<CreatedAtRoute<ActorResponse>> AddActorToMovie(int movieId, AddMovieActorRequest request, CancellationToken ct = default)
     {
         var added = await services.Movies.AddActorToMovieAsync(movieId, request, ct);
@@ -158,10 +169,12 @@ public class MoviesController(IServiceManager services) : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">Returns the assigned actor details.</response>
     /// <response code="400">The request payload is invalid.</response>
+    /// <response code="401">Authentication is required.</response>
+    /// <response code="403">Forbidden - Admin role is required.</response>
     /// <response code="404">Either the movie or the actor was not found.</response>
     /// <response code="409">The actor is already assigned to this movie.</response>
     [HttpPost("{movieId:int}/actors/{actorId:int}")]
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     public async Task<CreatedAtRoute<ActorResponse>> AddActorToMovie(int movieId, int actorId, AddMovieActorRoleRequest request, CancellationToken ct = default)
     {
         var added = await services.Movies.AddActorRoleToMovieAsync(movieId, actorId, request, ct);

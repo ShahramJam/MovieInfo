@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using MovieInfo.Core.Options;
+using MovieInfo.Shared.Constants;
 using System;
 using System.Text;
 
@@ -54,7 +55,10 @@ public static class AuthenticationExtensions
             };
         });
 
-        services.AddAuthorization();
+        services.AddAuthorizationBuilder()
+            .AddPolicy(AuthPolicies.CanDeleteMovies, policy =>
+                policy.RequireRole("Admin")
+                      .RequireClaim(CustomClaimTypes.CanDeleteMovies, "true"));
 
         return services;
     }
