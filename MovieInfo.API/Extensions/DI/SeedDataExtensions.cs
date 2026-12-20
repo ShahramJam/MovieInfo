@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,5 +16,27 @@ public static class SeedDataExtensions
         var dbContext = scope.ServiceProvider.GetRequiredService<MovieInfoDbContext>();
 
         await dbContext.Database.MigrateAsync(cancellationToken);
+
+        var identityService = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+
+        if (await identityService.ValidateCredentialsAsync("admin", "Password123!", cancellationToken) is null)
+        {
+            await identityService.CreateUserAsync(
+                userName: "admin",
+                email: "admin@movieinfo.local",
+                password: "Password123!",
+                role: "Admin",
+                ct: cancellationToken);
+        }
+
+        if (await identityService.ValidateCredentialsAsync("user", "Password123!", cancellationToken) is null)
+        {
+            await identityService.CreateUserAsync(
+                userName: "user",
+                email: "user@movieinfo.local",
+                password: "Password123!",
+                role: "User",
+                ct: cancellationToken);
+        }
     }
 }

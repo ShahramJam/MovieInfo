@@ -293,7 +293,7 @@ public static class ApiVersioningExtensions
             options.WithTitle("MovieInfo API")
                    .WithTheme(ScalarTheme.BluePlanet)
                    .AddPreferredSecuritySchemes("Bearer").EnablePersistentAuthentication();
-                   
+
 
             var provider = app.Services.GetRequiredService<IApiVersionDescriptionProvider>();
             foreach (var description in provider.ApiVersionDescriptions)

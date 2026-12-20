@@ -1,9 +1,12 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using MovieInfo.Core.Models;
+using MovieInfo.Data.Identity;
 
 namespace MovieInfo.Data.Context;
 
-public class MovieInfoDbContext(DbContextOptions<MovieInfoDbContext> options) : DbContext(options)
+public class MovieInfoDbContext(DbContextOptions<MovieInfoDbContext> options)
+    : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<Movie> Movies => Set<Movie>();
     public DbSet<MovieDetails> MovieDetails => Set<MovieDetails>();

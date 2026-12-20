@@ -1,8 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
+using MovieInfo.Data.Identity;
 using MovieInfo.Data.Repositories;
 using MovieInfo.Data.Seed;
 using System;
@@ -26,6 +28,20 @@ public static class PersistenceExtensions
                 .UseSeeding(DbSeeder.Seed)
                 .UseAsyncSeeding(DbSeeder.SeedAsync));
 
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+            })
+            .AddRoles<IdentityRole>()
+            .AddEntityFrameworkStores<MovieInfoDbContext>();
+
+        services.AddScoped<IIdentityService, IdentityService>();
+
         services.AddRepositoriesFromAssembly(typeof(MovieInfoDbContext).Assembly);
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -45,7 +61,6 @@ public static class PersistenceExtensions
 
         foreach (var implementationType in repositoryTypes)
         {
-            // Finds IMovieRepository for MovieRepository, IActorRepository for ActorRepository, etc.
             var interfaceType = implementationType.GetInterfaces().FirstOrDefault(i => i.Name == $"I{implementationType.Name}");
 
             if (interfaceType is not null)
@@ -56,6 +71,4 @@ public static class PersistenceExtensions
 
         return services;
     }
-
 }
-

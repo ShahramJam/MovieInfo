@@ -1,11 +1,13 @@
-﻿using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MovieInfo.API;
+using MovieInfo.Core.Interfaces;
 using MovieInfo.Data.Context;
 using MovieInfo.Data.Seed;
 using System;
@@ -35,6 +37,7 @@ public sealed class MovieInfoWebApplicationFactory : WebApplicationFactory<Progr
             services.AddDbContext<MovieInfoDbContext>(options =>
                 options
                     .UseInMemoryDatabase(_dbName)
+                    .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                     .UseSeeding(DbSeeder.Seed)
                     .UseAsyncSeeding(DbSeeder.SeedAsync));
         });
@@ -45,5 +48,19 @@ public sealed class MovieInfoWebApplicationFactory : WebApplicationFactory<Progr
         using var scope = Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<MovieInfoDbContext>();
         await context.Database.EnsureCreatedAsync();
+
+        var identityService = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+
+        await identityService.CreateUserAsync(
+            userName: "admin",
+            email: "admin@movieinfo.local",
+            password: "Password123!",
+            role: "Admin");
+
+        await identityService.CreateUserAsync(
+            userName: "user",
+            email: "user@movieinfo.local",
+            password: "Password123!",
+            role: "User");
     }
 }
